@@ -41,7 +41,8 @@
 <label for="appPrompt">Describe your application</label><textarea id="appPrompt" placeholder="Build a school management system with students, teachers, classes, grades, attendance and an admin dashboard."></textarea>
 <label for="appLanguage">Application language</label><select id="appLanguage" style="width:100%;padding:11px;border-radius:9px;background:#0d1828;color:#edf5ff;border:1px solid #33465e"><option value="English">English</option><option value="French">French</option><option value="English and French">English and French</option></select>
 <button class="btn" id="buildAppBtn">✧ Generate app blueprint</button>
-<div class="tiny">This first milestone creates a structured prototype locally. The live AI model connection and production-ready app generation will be added later.</div>
+<div id="aiEngineStatus" class="app-blueprint-note">Checking SEN AI engine connection…</div>
+<div class="tiny">SEN AI uses a real AI model to design your application blueprint. The preview is not yet a deployed app: database operations, generated-app login, permissions and publishing still need implementation and testing.</div>
 </div>
 <div class="preview app-preview">
 <div class="previewbar"><div class="dots"><i></i><i></i><i></i></div><strong id="appPreviewLabel">APPLICATION PREVIEW</strong><div class="previewactions"><button class="btn secondary" id="saveAppBtn" disabled>Save project</button><button class="btn" id="exportAppBtn" disabled>Export</button></div></div>
