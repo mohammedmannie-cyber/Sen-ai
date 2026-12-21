@@ -3,6 +3,8 @@
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://jkivphpjjekrmmdhjmdt.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || "sb_publishable_X4Bk-HW4hqji7YnValUKgQ_YRuhbB2s";
 const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4.1-mini";
+// Accept the existing Vercel variable spellings while preserving the preferred name.
+const OPENAI_API_KEY = process.env.OPENAI_API_KEY || process.env.openai_api_key || process.env.open_ai_api_key;
 
 function send(res, status, payload) {
   res.status(status).setHeader("Content-Type", "application/json; charset=utf-8");
@@ -13,7 +15,7 @@ function send(res, status, payload) {
 export default async function handler(req, res) {
   if (req.method === "GET") {
     return send(res, 200, {
-      configured: Boolean(process.env.OPENAI_API_KEY),
+      configured: Boolean(OPENAI_API_KEY),
       model: OPENAI_MODEL
     });
   }
@@ -23,7 +25,7 @@ export default async function handler(req, res) {
     return send(res, 405, { error: "Method not allowed." });
   }
 
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = OPENAI_API_KEY;
   if (!apiKey) {
     return send(res, 503, {
       error: "The SEN AI engine is not configured yet. Add OPENAI_API_KEY to the Vercel project Environment Variables."
