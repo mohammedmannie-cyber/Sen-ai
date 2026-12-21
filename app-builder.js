@@ -55,9 +55,9 @@ function buildAppHtml(appId,name,schema){
  'const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;"}[c]));'+
  'function send(type,extra={}){parent.postMessage({source:"SENAI_APP",type,appId:CFG.appId,entity,...extra},"*")}'+
  'function renderNav(){nav.innerHTML="";CFG.schema.entities.forEach(e=>{const b=document.createElement("button");b.textContent=e.name;b.className=e.name===entity?"active":"";b.onclick=()=>{entity=e.name;form.hidden=true;renderNav();document.getElementById("entityTitle").textContent=entity;send("LOAD")};nav.appendChild(b)})}'+
- 'function renderRows(){if(!records.length){table.innerHTML="<div class=\\"empty\\">No records yet. Add your first record above.</div>";return}const fields=(CFG.schema.entities.find(e=>e.name===entity)?.fields||[]).slice(0,4);let html="<table class=\\"table\\"><thead><tr>"+fields.map(f=>"<th>"+esc(f)+"</th>").join("")+"<th>Action</th></tr></thead><tbody>";records.forEach(r=>{html+="<tr>"+fields.map(f=>"<td>"+esc(r.data?.[f]||"—")+"</td>").join("")+"<td><button class=\\"btn danger\\" data-del=\\""+esc(r.id)+"\\">Delete</button></td></tr>"});html+="</tbody></table>";table.innerHTML=html;table.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>send("DELETE",{recordId:b.dataset.del}))}'+
+ 'function renderRows(){if(!records.length){table.innerHTML="<div class=\\"empty\\">No records yet. Add your first record above.</div>";return}const fields=(CFG.schema.entities.find(e=>e.name===entity)?.fields||[]).slice(0,4);let html="<table class=\\"table\\"><thead><tr>"+fields.map(f=>"<th>"+esc(f)+"</th>").join("")+"<th>Action</th></tr></thead><tbody>";records.forEach(r=>{html+="<tr>"+fields.map(f=>"<td>"+esc(r.data?.[f]||"—")+"</td>").join("")+"<td><button class=\\"btn secondary\\" data-edit=\\""+esc(r.id)+"\\">Edit</button> <button class=\\"btn danger\\" data-del=\\""+esc(r.id)+"\\">Delete</button></td></tr>"});html+="</tbody></table>";table.innerHTML=html;table.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>send("DELETE",{recordId:b.dataset.del}));table.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const row=records.find(r=>r.id===b.dataset.edit);if(!row)return;renderForm();const fs=(CFG.schema.entities.find(e=>e.name===entity)?.fields||[]).slice(0,8);fs.forEach((f,i)=>{if(form.elements["f"+i])form.elements["f"+i].value=row.data?.[f]||""});form.dataset.editId=row.id;form.hidden=false})}'+
  'function renderForm(){const fields=(CFG.schema.entities.find(e=>e.name===entity)?.fields||[]).slice(0,8);form.innerHTML=fields.map((f,i)=>"<input name=\\"f"+i+"\\" placeholder=\\""+esc(f)+"\\" aria-label=\\""+esc(f)+"\\" "+(i===0?"required":"")+">").join("")+"<button class=\\"btn\\" type=\\"submit\\">Save record</button><button class=\\"btn secondary\\" type=\\"button\\" id=\\"cancelForm\\">Cancel</button>";document.getElementById("cancelForm").onclick=()=>form.hidden=true}'+
- 'document.getElementById("showForm").onclick=()=>{renderForm();form.hidden=false};form.onsubmit=e=>{e.preventDefault();const fields=(CFG.schema.entities.find(x=>x.name===entity)?.fields||[]).slice(0,8);const data={};fields.forEach((f,i)=>{const v=form.elements["f"+i]?.value?.trim();if(v)data[f]=v});if(!Object.keys(data).length)return;send("CREATE",{data});form.reset();form.hidden=true};'+
+ 'document.getElementById("showForm").onclick=()=>{renderForm();delete form.dataset.editId;form.hidden=false};form.onsubmit=e=>{e.preventDefault();const fields=(CFG.schema.entities.find(x=>x.name===entity)?.fields||[]).slice(0,8);const data={};fields.forEach((f,i)=>{const v=form.elements["f"+i]?.value?.trim();if(v)data[f]=v});if(!Object.keys(data).length)return;const editId=form.dataset.editId;if(editId)send("UPDATE",{recordId:editId,data});else send("CREATE",{data});delete form.dataset.editId;form.reset();form.hidden=true};'+
  'document.getElementById("workflows").innerHTML=(CFG.schema.workflows||[]).map(x=>"<li>"+esc(x)+"</li>").join("");document.getElementById("stats").innerHTML=CFG.schema.entities.slice(0,3).map(e=>"<div class=\\"card\\"><span>"+esc(e.name)+"</span><b id=\\"count-"+esc(e.name.replace(/[^a-z0-9]/gi,""))+"\\">0</b></div>").join("");'+
  'window.addEventListener("message",e=>{const d=e.data||{};if(d.appId!==CFG.appId)return;if(d.type==="DATA"){records=Array.isArray(d.records)?d.records:[];renderRows();const counter=document.getElementById("count-"+entity.replace(/[^a-z0-9]/gi,""));if(counter)counter.textContent=records.length}});renderNav();document.getElementById("entityTitle").textContent=entity;send("READY");'+
  '</script></body></html>';
@@ -67,7 +67,7 @@ function setPreview(){
  const html=buildAppHtml(activeApp.id,activeApp.name,blueprint);
  const frame=byId('appFrame');frame.srcdoc=html;frame.style.display='block';byId('appPreviewEmpty').style.display='none';
  byId('appPreviewLabel').textContent='LIVE APP · '+activeApp.name.toUpperCase();
- byId('saveAppBtn').disabled=false;byId('exportAppBtn').disabled=false;
+ byId('saveAppBtn').disabled=false;
 }
 async function loadEntityRecords(entity){
  if(!activeApp?.id||!currentUser)return;
@@ -84,6 +84,11 @@ window.addEventListener('message',async event=>{
  if(msg.type==='CREATE'){
   const {error}=await db.from('app_records').insert({app_id:activeApp.id,owner_id:currentUser.id,entity_name:String(msg.entity||'Records').slice(0,60),data:msg.data&&typeof msg.data==='object'?msg.data:{}});
   if(error){alert('Could not save this record: '+error.message);return;}
+  await loadEntityRecords(msg.entity);
+ }
+ if(msg.type==='UPDATE'){
+  const {error}=await db.from('app_records').update({data:msg.data,updated_at:new Date().toISOString()}).eq('id',msg.recordId).eq('app_id',activeApp.id);
+  if(error){alert('Could not update this record: '+error.message);return;}
   await loadEntityRecords(msg.entity);
  }
  if(msg.type==='DELETE'){
@@ -129,7 +134,6 @@ async function sendChat(){
 byId('sendAppChat')?.addEventListener('click',sendChat);
 byId('appChatInput')?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat()}});
 byId('saveAppBtn')?.addEventListener('click',async()=>{try{await saveActiveApp();byId('saveAppBtn').textContent='Saved ✓';}catch(e){alert(e.message)}});
-byId('exportAppBtn')?.addEventListener('click',()=>{if(!activeApp?.id||!blueprint)return;const blob=new Blob([buildAppHtml(activeApp.id,activeApp.name,blueprint)],{type:'text/html'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=(activeApp.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')||'sen-ai-app')+'-preview.html';a.click();URL.revokeObjectURL(url);});
 window.renderApps=async function(){
  const el=byId('appProjectList');if(!el)return;if(!currentUser){el.innerHTML='<div class="projectempty">Sign in to view your saved applications.</div>';return;}
  el.innerHTML='<div class="projectempty">Loading your apps…</div>';
