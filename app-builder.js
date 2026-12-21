@@ -2,6 +2,18 @@
 const byId=id=>document.getElementById(id);
 const appEsc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let activeApp=null;
+let engineReady=false;
+async function checkAIEngine(){
+ const status=byId('aiEngineStatus');
+ try{
+  const response=await fetch('/api/ai/generate',{method:'GET',headers:{'Accept':'application/json'},cache:'no-store'});
+  const data=await response.json();
+  engineReady=Boolean(response.ok&&data.configured);
+  if(status)status.textContent=engineReady?'AI engine connected · '+(data.model||'OpenAI'):'AI engine needs its private API key in Vercel Environment Variables (OPENAI_API_KEY).';
+ }catch(error){engineReady=false;if(status)status.textContent='Could not check the AI engine connection. Please refresh and try again.';}
+ return engineReady;
+}
+checkAIEngine();
 function inferApp(prompt){
  const p=prompt.toLowerCase();
  if(/school|student|teacher|class|grade|attendance/.test(p))return {type:'school',label:'School management',entities:[['Students','Name, class, guardian, status'],['Teachers','Name, subject, email'],['Classes','Class name, teacher, room'],['Attendance','Student, date, status'],['Grades','Student, subject, score']]};
@@ -18,16 +30,49 @@ function appHtml(name,prompt,language,model){
  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+appEsc(name)+'</title><style>*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#172437;font:14px/1.5 Inter,Arial,sans-serif}.shell{display:grid;grid-template-columns:210px 1fr;min-height:100vh}.side{background:#101d30;color:#e8eff8;padding:22px 15px}.brand{font-size:17px;font-weight:800;margin:0 0 28px}.brand span{color:#58d8c4}.side a{display:block;color:#b6c5d8;text-decoration:none;padding:10px 11px;border-radius:7px;font-size:12px;margin:4px 0}.side a:first-of-type{background:#203951;color:white}.main{padding:26px;max-width:1200px;width:100%;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:25px}.top small,.panel small{color:#68809d;text-transform:uppercase;letter-spacing:1px;font-size:9px}.top h1{font-size:25px;margin:3px 0}.user{font-size:11px;color:#60718a}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}.stat,.panel{background:white;border:1px solid #e3e9f0;border-radius:10px;padding:16px}.stat span{display:block;color:#708097;font-size:11px}.stat b{display:block;font-size:25px;margin:8px 0}.stat small{color:#94a1b2;font-size:9px}.panel{margin:14px 0}.panelhead{display:flex;justify-content:space-between;align-items:center;gap:10px}.panel h2{font-size:15px;margin:3px 0 10px}.panel p{font-size:11px;color:#718096}.panel button{border:0;background:#dff8f3;color:#176b61;border-radius:6px;padding:8px 11px;font-weight:700;font-size:10px}.table{margin-top:12px;border-top:1px solid #e8edf3}.tr{display:grid;grid-template-columns:1.1fr 1fr .5fr;gap:10px;padding:10px 5px;border-bottom:1px solid #edf1f5;font-size:10px;color:#65758b}.tr.head{font-weight:700;color:#42536a}.tr em{font-style:normal;color:#14805e}.intro{color:#718096;font-size:12px;margin:0 0 16px}@media(max-width:650px){.shell{grid-template-columns:1fr}.side{padding:12px;display:flex;gap:5px;overflow:auto}.brand{display:none}.side a{white-space:nowrap}.main{padding:15px}.stats{grid-template-columns:repeat(2,1fr)}.top h1{font-size:20px}}</style></head><body><div class="shell"><aside class="side"><div class="brand"><span>✦</span> '+appEsc(name)+'</div>'+nav+'</aside><main class="main"><div class="top"><div><small>'+appEsc(model.label)+'</small><h1>'+appEsc(name)+'</h1><div class="user">Application workspace · Prototype preview</div></div><div class="user">Admin ▾</div></div><p class="intro">'+appEsc(prompt)+'</p><div class="stats">'+cards+'</div>'+tables+'</main></div></body></html>';
 }
 function setPreview(html,title){byId('appFrame').srcdoc=html;byId('appFrame').style.display='block';byId('appPreviewEmpty').style.display='none';byId('appPreviewLabel').textContent='PREVIEW · '+title.toUpperCase();byId('saveAppBtn').disabled=false;byId('exportAppBtn').disabled=false;}
-byId('buildAppBtn')?.addEventListener('click',()=>{
+byId('buildAppBtn')?.addEventListener('click',async()=>{
  const prompt=byId('appPrompt').value.trim();
  if(prompt.length<15){alert('Please describe the application in a little more detail.');return;}
  const name=byId('appName').value.trim()||'My application';
  const language=byId('appLanguage').value;
- const model=inferApp(prompt);
- const schema={type:model.type,label:model.label,language,pages:['Overview',...model.entities.map(e=>e[0])],entities:model.entities.map(e=>({name:e[0],fields:e[1].split(',').map(s=>s.trim())})),roles:['Admin','Member']};
- const html=appHtml(name,prompt,language,model);
- activeApp={name,prompt,language,app_type:model.type,app_schema:schema,html_preview:html,status:'draft'};
- setPreview(html,name);
+ const button=byId('buildAppBtn');
+ button.disabled=true;button.textContent='✧ SEN AI is planning your application…';
+ try{
+  const ready=await checkAIEngine();
+  if(!ready)throw new Error('The AI engine is not connected yet. Add your private OPENAI_API_KEY in Vercel Project Settings → Environment Variables, then redeploy this preview.');
+  const {data:sessionData,error:sessionError}=await db.auth.getSession();
+  if(sessionError||!sessionData?.session?.access_token)throw new Error('Please sign in to your SEN AI business workspace first.');
+  const response=await fetch('/api/ai/generate',{
+   method:'POST',
+   headers:{'Content-Type':'application/json','Authorization':'Bearer '+sessionData.session.access_token},
+   body:JSON.stringify({prompt,name,language})
+  });
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error||'SEN AI could not generate the application plan.');
+  const blueprint=result.blueprint;
+  if(!blueprint||!Array.isArray(blueprint.entities)||!blueprint.entities.length)throw new Error('The AI returned an incomplete application blueprint. Please try again.');
+  const model={
+   type:blueprint.app_type||'custom',
+   label:blueprint.label||'Business application',
+   entities:blueprint.entities.slice(0,7).map(entity=>[
+    String(entity.name||'Records').slice(0,60),
+    (Array.isArray(entity.fields)?entity.fields:[]).slice(0,6).map(field=>String(field).slice(0,60)).join(', ')
+   ]),
+   roles:Array.isArray(blueprint.roles)?blueprint.roles.slice(0,4):['Admin','Member'],
+   workflows:Array.isArray(blueprint.workflows)?blueprint.workflows.slice(0,6):[]
+  };
+  const schema={type:model.type,label:model.label,summary:String(blueprint.summary||''),language,model:result.model||'OpenAI',pages:Array.isArray(blueprint.pages)?blueprint.pages.slice(0,7):['Overview',...model.entities.map(e=>e[0])],entities:model.entities.map(e=>({name:e[0],fields:e[1].split(',').map(s=>s.trim()).filter(Boolean)})),roles:model.roles,workflows:model.workflows};
+  const html=appHtml(name,prompt,language,model);
+  activeApp={name,prompt,language,app_type:model.type,app_schema:schema,html_preview:html,status:'draft'};
+  setPreview(html,name);
+  const note=byId('aiEngineStatus');
+  if(note)note.textContent='Real AI response received · '+(result.model||'OpenAI')+' · Blueprint generated. Preview data is sample data; database actions and publishing are not built yet.';
+ }catch(error){
+  const note=byId('aiEngineStatus');
+  if(note)note.textContent=error.message||'SEN AI could not complete the request.';
+ }finally{
+  button.disabled=false;button.textContent='✧ Generate AI application blueprint';
+ }
 });
 byId('exportAppBtn')?.addEventListener('click',()=>{
  if(!activeApp)return;
