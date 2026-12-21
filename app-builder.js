@@ -1,111 +1,146 @@
 (function(){
 const byId=id=>document.getElementById(id);
-const appEsc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let activeApp=null;
+let blueprint=null;
+let chatHistory=[];
 let engineReady=false;
+let currentEntity='';
+
 async function checkAIEngine(){
  const status=byId('aiEngineStatus');
  try{
-  const response=await fetch('/api/ai/generate',{method:'GET',headers:{'Accept':'application/json'},cache:'no-store'});
+  const response=await fetch('/api/ai/generate',{headers:{Accept:'application/json'},cache:'no-store'});
   const data=await response.json();
   engineReady=Boolean(response.ok&&data.configured);
-  if(status)status.textContent=engineReady?'AI engine connected · '+(data.model||'OpenAI'):'AI engine needs its private API key in Vercel Environment Variables (OPENAI_API_KEY).';
- }catch(error){engineReady=false;if(status)status.textContent='Could not check the AI engine connection. Please refresh and try again.';}
+  if(status)status.textContent=engineReady?'AI engine connected · '+(data.model||'OpenAI'):'AI engine needs its private API key in Vercel Preview settings.';
+ }catch(error){engineReady=false;if(status)status.textContent='Could not check the AI engine. Refresh and try again.';}
  return engineReady;
 }
 checkAIEngine();
-function inferApp(prompt){
- const p=prompt.toLowerCase();
- if(/school|student|teacher|class|grade|attendance/.test(p))return {type:'school',label:'School management',entities:[['Students','Name, class, guardian, status'],['Teachers','Name, subject, email'],['Classes','Class name, teacher, room'],['Attendance','Student, date, status'],['Grades','Student, subject, score']]};
- if(/shop|store|inventory|stock|product|sales/.test(p))return {type:'inventory',label:'Inventory & sales',entities:[['Products','Name, SKU, price, stock'],['Orders','Order number, customer, total'],['Customers','Name, phone, email'],['Suppliers','Company, contact, phone'],['Stock movements','Product, quantity, date']]};
- if(/clinic|hospital|patient|appointment|doctor/.test(p))return {type:'clinic',label:'Clinic management',entities:[['Patients','Name, contact, record number'],['Appointments','Patient, doctor, date'],['Doctors','Name, specialty, availability'],['Visits','Patient, notes, date'],['Invoices','Patient, amount, status']]};
- if(/invoice|account|finance|expense|payment/.test(p))return {type:'finance',label:'Business finance',entities:[['Invoices','Number, customer, amount'],['Customers','Name, contact'],['Payments','Invoice, amount, date'],['Expenses','Category, amount, date'],['Reports','Period, revenue, expenses']]};
- if(/project|task|team|employee|client|crm/.test(p))return {type:'crm',label:'Business operations',entities:[['Clients','Name, contact, company'],['Projects','Name, owner, status'],['Tasks','Title, assignee, due date'],['Team members','Name, role, email'],['Activity','Event, user, date']]};
- return {type:'custom',label:'Business application',entities:[['Records','Name, category, status'],['Customers','Name, contact'],['Tasks','Title, owner, due date'],['Reports','Period, total, status']]};
+
+function normalizedBlueprint(value){
+ const entities=(Array.isArray(value?.entities)?value.entities:[]).slice(0,7).map((entity,index)=>({
+  name:String(entity?.name||('Records '+(index+1))).slice(0,60),
+  fields:(Array.isArray(entity?.fields)?entity.fields:[]).slice(0,8).map((field,i)=>String(field||('Field '+(i+1))).slice(0,60))
+ }));
+ return {
+  app_type:String(value?.app_type||'custom'),
+  label:String(value?.label||'Business application').slice(0,80),
+  summary:String(value?.summary||'A business application built with SEN AI.').slice(0,500),
+  pages:(Array.isArray(value?.pages)?value.pages:[]).slice(0,8).map(x=>String(x).slice(0,60)),
+  entities:entities.length?entities:[{name:'Records',fields:['Name','Details','Status']}],
+  roles:(Array.isArray(value?.roles)?value.roles:[]).slice(0,5).map(x=>String(x).slice(0,40)),
+  workflows:(Array.isArray(value?.workflows)?value.workflows:[]).slice(0,8).map(x=>String(x).slice(0,160)),
+  assistant_message:String(value?.assistant_message||'I updated the application plan.').slice(0,500)
+ };
 }
-function appHtml(name,prompt,language,model){
- const nav=model.entities.map((e,i)=>'<a href="#section-'+i+'">'+appEsc(e[0])+'</a>').join('');
- const cards=model.entities.slice(0,4).map((e,i)=>'<div class="stat"><span>'+appEsc(e[0])+'</span><b>'+(i===0?'128':i===1?'24':i===2?'8':'96')+'</b><small>Sample data · replace when connected</small></div>').join('');
- const tables=model.entities.map((e,i)=>'<section class="panel" id="section-'+i+'"><div class="panelhead"><div><small>DATA MODULE</small><h2>'+appEsc(e[0])+'</h2></div><button>+ Add '+appEsc(e[0].replace(/s$/,''))+'</button></div><p>'+appEsc(e[1])+'</p><div class="table"><div class="tr head"><span>'+appEsc(e[0].replace(/s$/,''))+'</span><span>Details</span><span>Status</span></div><div class="tr"><span>Sample record 01</span><span>'+appEsc(e[1].split(',')[0])+'</span><em>Active</em></div><div class="tr"><span>Sample record 02</span><span>'+appEsc(e[1].split(',')[1]||'Created date')+'</span><em>Active</em></div><div class="tr"><span>Sample record 03</span><span>'+appEsc(e[1].split(',')[2]||'Owner')+'</span><em>Review</em></div></div></section>').join('');
- return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+appEsc(name)+'</title><style>*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#172437;font:14px/1.5 Inter,Arial,sans-serif}.shell{display:grid;grid-template-columns:210px 1fr;min-height:100vh}.side{background:#101d30;color:#e8eff8;padding:22px 15px}.brand{font-size:17px;font-weight:800;margin:0 0 28px}.brand span{color:#58d8c4}.side a{display:block;color:#b6c5d8;text-decoration:none;padding:10px 11px;border-radius:7px;font-size:12px;margin:4px 0}.side a:first-of-type{background:#203951;color:white}.main{padding:26px;max-width:1200px;width:100%;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:25px}.top small,.panel small{color:#68809d;text-transform:uppercase;letter-spacing:1px;font-size:9px}.top h1{font-size:25px;margin:3px 0}.user{font-size:11px;color:#60718a}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}.stat,.panel{background:white;border:1px solid #e3e9f0;border-radius:10px;padding:16px}.stat span{display:block;color:#708097;font-size:11px}.stat b{display:block;font-size:25px;margin:8px 0}.stat small{color:#94a1b2;font-size:9px}.panel{margin:14px 0}.panelhead{display:flex;justify-content:space-between;align-items:center;gap:10px}.panel h2{font-size:15px;margin:3px 0 10px}.panel p{font-size:11px;color:#718096}.panel button{border:0;background:#dff8f3;color:#176b61;border-radius:6px;padding:8px 11px;font-weight:700;font-size:10px}.table{margin-top:12px;border-top:1px solid #e8edf3}.tr{display:grid;grid-template-columns:1.1fr 1fr .5fr;gap:10px;padding:10px 5px;border-bottom:1px solid #edf1f5;font-size:10px;color:#65758b}.tr.head{font-weight:700;color:#42536a}.tr em{font-style:normal;color:#14805e}.intro{color:#718096;font-size:12px;margin:0 0 16px}@media(max-width:650px){.shell{grid-template-columns:1fr}.side{padding:12px;display:flex;gap:5px;overflow:auto}.brand{display:none}.side a{white-space:nowrap}.main{padding:15px}.stats{grid-template-columns:repeat(2,1fr)}.top h1{font-size:20px}}</style></head><body><div class="shell"><aside class="side"><div class="brand"><span>✦</span> '+appEsc(name)+'</div>'+nav+'</aside><main class="main"><div class="top"><div><small>'+appEsc(model.label)+'</small><h1>'+appEsc(name)+'</h1><div class="user">Application workspace · Prototype preview</div></div><div class="user">Admin ▾</div></div><p class="intro">'+appEsc(prompt)+'</p><div class="stats">'+cards+'</div>'+tables+'</main></div></body></html>';
+function addChatLine(role,message){
+ const log=byId('appChatLog');if(!log)return;
+ const row=document.createElement('div');row.className='chat-line '+(role==='user'?'chat-user':'chat-ai');
+ const who=document.createElement('b');who.textContent=role==='user'?'You':'SEN AI';
+ const body=document.createElement('p');body.textContent=message;
+ row.append(who,body);log.appendChild(row);log.scrollTop=log.scrollHeight;
 }
-function setPreview(html,title){byId('appFrame').srcdoc=html;byId('appFrame').style.display='block';byId('appPreviewEmpty').style.display='none';byId('appPreviewLabel').textContent='PREVIEW · '+title.toUpperCase();byId('saveAppBtn').disabled=false;byId('exportAppBtn').disabled=false;}
-byId('buildAppBtn')?.addEventListener('click',async()=>{
- const prompt=byId('appPrompt').value.trim();
- if(prompt.length<15){alert('Please describe the application in a little more detail.');return;}
- const name=byId('appName').value.trim()||'My application';
- const language=byId('appLanguage').value;
- const button=byId('buildAppBtn');
- button.disabled=true;button.textContent='✧ SEN AI is planning your application…';
- try{
-  const ready=await checkAIEngine();
-  if(!ready)throw new Error('The AI engine is not connected yet. Add your private OPENAI_API_KEY in Vercel Project Settings → Environment Variables, then redeploy this preview.');
-  const {data:sessionData,error:sessionError}=await db.auth.getSession();
-  if(sessionError||!sessionData?.session?.access_token)throw new Error('Please sign in to your SEN AI business workspace first.');
-  const response=await fetch('/api/ai/generate',{
-   method:'POST',
-   headers:{'Content-Type':'application/json','Authorization':'Bearer '+sessionData.session.access_token},
-   body:JSON.stringify({prompt,name,language})
-  });
-  const result=await response.json();
-  if(!response.ok)throw new Error(result.error||'SEN AI could not generate the application plan.');
-  const blueprint=result.blueprint;
-  if(!blueprint||!Array.isArray(blueprint.entities)||!blueprint.entities.length)throw new Error('The AI returned an incomplete application blueprint. Please try again.');
-  const model={
-   type:blueprint.app_type||'custom',
-   label:blueprint.label||'Business application',
-   entities:blueprint.entities.slice(0,7).map(entity=>[
-    String(entity.name||'Records').slice(0,60),
-    (Array.isArray(entity.fields)?entity.fields:[]).slice(0,6).map(field=>String(field).slice(0,60)).join(', ')
-   ]),
-   roles:Array.isArray(blueprint.roles)?blueprint.roles.slice(0,4):['Admin','Member'],
-   workflows:Array.isArray(blueprint.workflows)?blueprint.workflows.slice(0,6):[]
-  };
-  const schema={type:model.type,label:model.label,summary:String(blueprint.summary||''),language,model:result.model||'OpenAI',pages:Array.isArray(blueprint.pages)?blueprint.pages.slice(0,7):['Overview',...model.entities.map(e=>e[0])],entities:model.entities.map(e=>({name:e[0],fields:e[1].split(',').map(s=>s.trim()).filter(Boolean)})),roles:model.roles,workflows:model.workflows};
-  const html=appHtml(name,prompt,language,model);
-  activeApp={name,prompt,language,app_type:model.type,app_schema:schema,html_preview:html,status:'draft'};
-  setPreview(html,name);
-  const note=byId('aiEngineStatus');
-  if(note)note.textContent='Real AI response received · '+(result.model||'OpenAI')+' · Blueprint generated. Preview data is sample data; database actions and publishing are not built yet.';
- }catch(error){
-  const note=byId('aiEngineStatus');
-  if(note)note.textContent=error.message||'SEN AI could not complete the request.';
- }finally{
-  button.disabled=false;button.textContent='✧ Generate AI application blueprint';
+function rebuildChat(){
+ const log=byId('appChatLog');if(!log)return;log.innerHTML='';
+ chatHistory.forEach(item=>addChatLine(item.role,item.content));
+}
+function buildAppHtml(appId,name,schema){
+ const safeConfig=JSON.stringify({appId,name,schema}).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026');
+ return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(name)+'</title><style>'+
+ '*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#1a293b;font:14px/1.5 Inter,Arial,sans-serif}.shell{min-height:100vh;display:grid;grid-template-columns:220px 1fr}.side{background:#102036;color:#fff;padding:22px 14px}.brand{font-weight:800;font-size:17px;margin:0 0 7px}.muted{color:#8fa2b8;font-size:11px}.nav{margin-top:22px}.nav button{display:block;width:100%;text-align:left;background:transparent;border:0;color:#c3d0df;padding:11px;border-radius:7px;margin:3px 0;cursor:pointer}.nav button.active{background:#24405c;color:#fff}.main{padding:25px;max-width:1150px;width:100%;margin:auto}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:20px}.top h1{font-size:24px;margin:3px 0}.summary{color:#6d7e91;max-width:650px}.tag{font-size:10px;color:#15816f;font-weight:700;letter-spacing:1px;text-transform:uppercase}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.card,.panel{background:#fff;border:1px solid #e0e7ef;border-radius:10px;padding:15px}.card span{color:#718198;font-size:11px}.card b{display:block;font-size:23px;margin-top:6px}.panel h2{font-size:16px;margin:0 0 12px}.actions{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.btn{border:0;background:#167d70;color:#fff;padding:9px 13px;border-radius:7px;font-weight:700;cursor:pointer}.btn.secondary{background:#e8eff5;color:#30465c}.btn.danger{background:#fff0ef;color:#b43b34}.form{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}.form input{min-width:140px;flex:1;padding:10px;border:1px solid #d6e0e9;border-radius:7px}.table{width:100%;border-collapse:collapse}.table th,.table td{text-align:left;padding:10px 8px;border-bottom:1px solid #edf1f5;font-size:12px}.table th{color:#718198}.empty{padding:24px;text-align:center;color:#8795a6}.status{color:#13785d}.hint{font-size:11px;color:#8190a2;margin-top:12px}@media(max-width:700px){.shell{grid-template-columns:1fr}.side{padding:12px}.brand{margin:0}.nav{display:flex;overflow:auto;margin-top:8px}.nav button{white-space:nowrap;width:auto}.main{padding:14px}.cards{grid-template-columns:1fr 1fr}.top h1{font-size:20px}}'+
+ '</style></head><body><div class="shell"><aside class="side"><div class="brand">'+esc(name)+'</div><div class="muted">BUILT WITH SEN AI</div><nav class="nav" id="nav"></nav></aside><main class="main"><div class="top"><div><div class="tag">BUSINESS WORKSPACE</div><h1>'+esc(name)+'</h1><div class="summary">'+esc(schema.summary)+'</div></div><div class="muted">Your private app</div></div><div class="cards" id="stats"></div><section class="panel"><div class="actions"><div><div class="tag">DATA MODULE</div><h2 id="entityTitle">Records</h2></div><button class="btn" id="showForm">+ Add record</button></div><form class="form" id="recordForm" hidden></form><div id="recordTable"><div class="empty">Loading your saved records…</div></div><div class="hint">Records are saved to your SEN AI account database. Only your account can access this app’s data.</div></section><section class="panel" style="margin-top:14px"><h2>How this app works</h2><ul id="workflows"></ul></section></main></div><script>'+
+ 'const CFG='+safeConfig+';const nav=document.getElementById("nav"),form=document.getElementById("recordForm"),table=document.getElementById("recordTable");let entity=(CFG.schema.entities[0]||{name:"Records",fields:["Name"]}).name;let records=[];'+
+ 'const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;"}[c]));'+
+ 'function send(type,extra={}){parent.postMessage({source:"SENAI_APP",type,appId:CFG.appId,entity,...extra},"*")}'+
+ 'function renderNav(){nav.innerHTML="";CFG.schema.entities.forEach(e=>{const b=document.createElement("button");b.textContent=e.name;b.className=e.name===entity?"active":"";b.onclick=()=>{entity=e.name;form.hidden=true;renderNav();document.getElementById("entityTitle").textContent=entity;send("LOAD")};nav.appendChild(b)})}'+
+ 'function renderRows(){if(!records.length){table.innerHTML="<div class=\\"empty\\">No records yet. Add your first record above.</div>";return}const fields=(CFG.schema.entities.find(e=>e.name===entity)?.fields||[]).slice(0,4);let html="<table class=\\"table\\"><thead><tr>"+fields.map(f=>"<th>"+esc(f)+"</th>").join("")+"<th>Action</th></tr></thead><tbody>";records.forEach(r=>{html+="<tr>"+fields.map(f=>"<td>"+esc(r.data?.[f]||"—")+"</td>").join("")+"<td><button class=\\"btn danger\\" data-del=\\""+esc(r.id)+"\\">Delete</button></td></tr>"});html+="</tbody></table>";table.innerHTML=html;table.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>send("DELETE",{recordId:b.dataset.del}))}'+
+ 'function renderForm(){const fields=(CFG.schema.entities.find(e=>e.name===entity)?.fields||[]).slice(0,8);form.innerHTML=fields.map((f,i)=>"<input name=\\"f"+i+"\\" placeholder=\\""+esc(f)+"\\" aria-label=\\""+esc(f)+"\\" "+(i===0?"required":"")+">").join("")+"<button class=\\"btn\\" type=\\"submit\\">Save record</button><button class=\\"btn secondary\\" type=\\"button\\" id=\\"cancelForm\\">Cancel</button>";document.getElementById("cancelForm").onclick=()=>form.hidden=true}'+
+ 'document.getElementById("showForm").onclick=()=>{renderForm();form.hidden=false};form.onsubmit=e=>{e.preventDefault();const fields=(CFG.schema.entities.find(x=>x.name===entity)?.fields||[]).slice(0,8);const data={};fields.forEach((f,i)=>{const v=form.elements["f"+i]?.value?.trim();if(v)data[f]=v});if(!Object.keys(data).length)return;send("CREATE",{data});form.reset();form.hidden=true};'+
+ 'document.getElementById("workflows").innerHTML=(CFG.schema.workflows||[]).map(x=>"<li>"+esc(x)+"</li>").join("");document.getElementById("stats").innerHTML=CFG.schema.entities.slice(0,3).map(e=>"<div class=\\"card\\"><span>"+esc(e.name)+"</span><b id=\\"count-"+esc(e.name.replace(/[^a-z0-9]/gi,""))+"\\">0</b></div>").join("");'+
+ 'window.addEventListener("message",e=>{const d=e.data||{};if(d.appId!==CFG.appId)return;if(d.type==="DATA"){records=Array.isArray(d.records)?d.records:[];renderRows();const counter=document.getElementById("count-"+entity.replace(/[^a-z0-9]/gi,""));if(counter)counter.textContent=records.length}});renderNav();document.getElementById("entityTitle").textContent=entity;send("READY");'+
+ '</script></body></html>';
+}
+function setPreview(){
+ if(!activeApp?.id||!blueprint)return;
+ const html=buildAppHtml(activeApp.id,activeApp.name,blueprint);
+ const frame=byId('appFrame');frame.srcdoc=html;frame.style.display='block';byId('appPreviewEmpty').style.display='none';
+ byId('appPreviewLabel').textContent='LIVE APP · '+activeApp.name.toUpperCase();
+ byId('saveAppBtn').disabled=false;byId('exportAppBtn').disabled=false;
+}
+async function loadEntityRecords(entity){
+ if(!activeApp?.id||!currentUser)return;
+ currentEntity=entity;
+ const {data,error}=await db.from('app_records').select('id,entity_name,data,created_at').eq('app_id',activeApp.id).eq('entity_name',entity).order('created_at',{ascending:false}).limit(100);
+ if(error){console.error('Could not load app records:',error.message);return;}
+ byId('appFrame').contentWindow?.postMessage({type:'DATA',appId:activeApp.id,records:data||[]},'*');
+}
+window.addEventListener('message',async event=>{
+ const frame=byId('appFrame');if(!frame||event.source!==frame.contentWindow)return;
+ const msg=event.data||{};if(msg.source!=='SENAI_APP'||!activeApp?.id||msg.appId!==activeApp.id)return;
+ if(msg.type==='READY'){await loadEntityRecords(msg.entity);return;}
+ if(!currentUser)return;
+ if(msg.type==='CREATE'){
+  const {error}=await db.from('app_records').insert({app_id:activeApp.id,owner_id:currentUser.id,entity_name:String(msg.entity||'Records').slice(0,60),data:msg.data&&typeof msg.data==='object'?msg.data:{}});
+  if(error){alert('Could not save this record: '+error.message);return;}
+  await loadEntityRecords(msg.entity);
+ }
+ if(msg.type==='DELETE'){
+  const {error}=await db.from('app_records').delete().eq('id',msg.recordId).eq('app_id',activeApp.id);
+  if(error){alert('Could not delete this record: '+error.message);return;}
+  await loadEntityRecords(msg.entity);
  }
 });
-byId('exportAppBtn')?.addEventListener('click',()=>{
- if(!activeApp)return;
- const blob=new Blob([activeApp.html_preview],{type:'text/html'});
- const url=URL.createObjectURL(blob);const a=document.createElement('a');
- a.href=url;a.download=(activeApp.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'sen-ai-app')+'-prototype.html';
- a.click();URL.revokeObjectURL(url);
-});
-byId('saveAppBtn')?.addEventListener('click',async()=>{
- if(!activeApp)return;
- if(!currentUser){showAuth('Sign in to save your application.');return;}
- const btn=byId('saveAppBtn');btn.disabled=true;btn.textContent='Saving…';
- const payload={owner_id:currentUser.id,title:activeApp.name,prompt:activeApp.prompt,app_type:activeApp.app_type,app_schema:activeApp.app_schema,html_preview:activeApp.html_preview,status:'draft'};
+async function saveActiveApp(){
+ if(!activeApp||!currentUser)return;
+ const payload={owner_id:currentUser.id,title:activeApp.name,prompt:activeApp.prompt,app_type:blueprint.app_type,app_schema:blueprint,chat_history:chatHistory,html_preview:'',status:'draft'};
  let result;
  if(activeApp.id)result=await db.from('app_projects').update(payload).eq('id',activeApp.id).select().single();
  else result=await db.from('app_projects').insert(payload).select().single();
- btn.disabled=false;
- if(result.error){btn.textContent='Save project';alert('Could not save app: '+result.error.message);return;}
- activeApp.id=result.data.id;btn.textContent='Saved ✓';window.renderApps();
-});
+ if(result.error)throw new Error('The AI built the plan, but SEN AI could not save the app: '+result.error.message);
+ activeApp.id=result.data.id;return result.data;
+}
+async function sendChat(){
+ const input=byId('appChatInput'),message=input.value.trim();if(message.length<2)return;
+ const name=byId('appName').value.trim()||'My application',language=byId('appLanguage').value;
+ if(!currentUser){showAuth('Sign in to build and save your business application.');return;}
+ const button=byId('sendAppChat');button.disabled=true;button.textContent='SEN AI is working…';
+ chatHistory.push({role:'user',content:message});addChatLine('user',message);input.value='';
+ try{
+  if(!await checkAIEngine())throw new Error('The SEN AI engine is not configured in Vercel Preview.');
+  const {data:sessionData}=await db.auth.getSession();const token=sessionData?.session?.access_token;
+  if(!token)throw new Error('Your session expired. Please sign in again.');
+  const response=await fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({message,name,language,blueprint,history:chatHistory.slice(-12)})});
+  const result=await response.json();if(!response.ok)throw new Error(result.error||'SEN AI could not complete the request.');
+  blueprint=normalizedBlueprint(result.blueprint);
+  const assistantText=blueprint.assistant_message||'I updated your application.';
+  chatHistory.push({role:'assistant',content:assistantText});
+  activeApp=activeApp||{id:null,name,prompt:message};
+  activeApp.name=name;activeApp.prompt=[activeApp.prompt,message].filter(Boolean).join('\n');
+  await saveActiveApp();
+  rebuildChat();setPreview();
+  const status=byId('aiEngineStatus');if(status)status.textContent='AI response received · '+(result.model||'OpenAI')+' · app saved with real database records.';
+ }catch(error){
+  chatHistory.pop();addChatLine('assistant','I could not finish that change: '+(error.message||'Please try again.'));
+  const status=byId('aiEngineStatus');if(status)status.textContent=error.message||'SEN AI could not complete the request.';
+ }finally{button.disabled=false;button.textContent='Send to SEN AI';}
+}
+byId('sendAppChat')?.addEventListener('click',sendChat);
+byId('appChatInput')?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat()}});
+byId('saveAppBtn')?.addEventListener('click',async()=>{try{await saveActiveApp();byId('saveAppBtn').textContent='Saved ✓';}catch(e){alert(e.message)}});
+byId('exportAppBtn')?.addEventListener('click',()=>{if(!activeApp?.id||!blueprint)return;const blob=new Blob([buildAppHtml(activeApp.id,activeApp.name,blueprint)],{type:'text/html'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=(activeApp.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')||'sen-ai-app')+'-preview.html';a.click();URL.revokeObjectURL(url);});
 window.renderApps=async function(){
- const el=byId('appProjectList');if(!el)return;
- if(!currentUser){el.innerHTML='<div class="projectempty">Sign in to view your saved applications.</div>';return;}
+ const el=byId('appProjectList');if(!el)return;if(!currentUser){el.innerHTML='<div class="projectempty">Sign in to view your saved applications.</div>';return;}
  el.innerHTML='<div class="projectempty">Loading your apps…</div>';
- const {data,error}=await db.from('app_projects').select('id,title,prompt,app_type,app_schema,html_preview,status,created_at').order('created_at',{ascending:false});
- if(error){el.innerHTML='<div class="projectempty">Could not load apps: '+appEsc(error.message)+'</div>';return;}
- if(!data?.length){el.innerHTML='<div class="projectempty">No saved applications yet. Create your first app prototype.</div>';return;}
- el.innerHTML=data.map(x=>'<div class="projectrow"><div><b>'+appEsc(x.title)+'</b><span class="muted">'+appEsc(x.app_type)+' · Saved '+appEsc(new Date(x.created_at).toLocaleString())+'</span></div><div class="app-project-actions"><button class="btn secondary" data-open-app="'+x.id+'">Open</button></div></div>').join('');
+ const {data,error}=await db.from('app_projects').select('id,title,prompt,app_type,app_schema,chat_history,created_at').order('created_at',{ascending:false});
+ if(error){el.innerHTML='<div class="projectempty">Could not load apps: '+esc(error.message)+'</div>';return;}
+ if(!data?.length){el.innerHTML='<div class="projectempty">No applications yet. Start a conversation with SEN AI to build one.</div>';return;}
+ el.innerHTML=data.map(x=>'<div class="projectrow"><div><b>'+esc(x.title)+'</b><span class="muted">'+esc(x.app_type)+' · Saved '+esc(new Date(x.created_at).toLocaleString())+'</span></div><div class="app-project-actions"><button class="btn secondary" data-open-app="'+x.id+'">Open app</button></div></div>').join('');
  el.querySelectorAll('[data-open-app]').forEach(button=>button.addEventListener('click',()=>{
   const item=data.find(x=>x.id===button.dataset.openApp);if(!item)return;
-  activeApp={id:item.id,name:item.title,prompt:item.prompt,app_type:item.app_type,app_schema:item.app_schema,html_preview:item.html_preview,status:item.status};
-  byId('appName').value=item.title;byId('appPrompt').value=item.prompt;byId('appLanguage').value=item.app_schema?.language||'English';
-  setPreview(item.html_preview,item.title);showPage('appbuilder');
+  activeApp={id:item.id,name:item.title,prompt:item.prompt};blueprint=normalizedBlueprint(item.app_schema||{});chatHistory=Array.isArray(item.chat_history)?item.chat_history:[];
+  byId('appName').value=item.title;byId('appLanguage').value='English';rebuildChat();setPreview();showPage('appbuilder');
  }));
 };
 })();
