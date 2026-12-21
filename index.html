@@ -35,21 +35,23 @@
 <section class="page" id="appbuilder">
 <div class="welcome"><div><h2>App builder</h2><p>Describe the software you want to create. SEN AI will prepare an application blueprint and live prototype.</p></div><div class="date">APP BUILDER · EARLY ACCESS</div></div>
 <div class="builder-grid appbuilder-grid">
-<div class="panel formpanel">
-<div class="panelhead"><h3>What should SEN AI build?</h3><span class="muted">Step 1 of 3</span></div>
-<label for="appName">Application name (optional)</label><input id="appName" placeholder="e.g. Dakar School Manager">
-<label for="appPrompt">Describe your application</label><textarea id="appPrompt" placeholder="Build a school management system with students, teachers, classes, grades, attendance and an admin dashboard."></textarea>
-<label for="appLanguage">Application language</label><select id="appLanguage" style="width:100%;padding:11px;border-radius:9px;background:#0d1828;color:#edf5ff;border:1px solid #33465e"><option value="English">English</option><option value="French">French</option><option value="English and French">English and French</option></select>
-<button class="btn" id="buildAppBtn">✧ Generate app blueprint</button>
+<div class="panel formpanel app-chat-panel">
+<div class="panelhead"><h3>Build by talking to SEN AI</h3><span class="muted">AI APP WORKSPACE</span></div>
+<label for="appName">Application name</label><input id="appName" placeholder="e.g. Dakar School Manager">
+<label for="appLanguage">Language</label><select id="appLanguage" style="width:100%;padding:11px;border-radius:9px;background:#0d1828;color:#edf5ff;border:1px solid #33465e"><option value="English">English</option><option value="French">French</option><option value="English and French">English and French</option></select>
 <div id="aiEngineStatus" class="app-blueprint-note">Checking SEN AI engine connection…</div>
-<div class="tiny">SEN AI uses a real AI model to design your application blueprint. The preview is not yet a deployed app: database operations, generated-app login, permissions and publishing still need implementation and testing.</div>
+<div id="appChatLog" class="app-chat-log"><div class="chat-line chat-ai"><b>SEN AI</b><p>Tell me what your business needs. I’ll design the app, then you can ask me to add or change features. Your app records will be saved in your SEN AI account.</p></div></div>
+<label for="appChatInput">Tell SEN AI what to build or change</label>
+<textarea id="appChatInput" placeholder="Example: Build a school app for students, teachers, classes, attendance and grades. The school owner should manage everything." rows="4"></textarea>
+<button class="btn" id="sendAppChat">Send to SEN AI</button>
+<div class="tiny">SEN AI creates a working app workspace with account-owned database records. Generated-app invitations, separate customer logins, public publishing and advanced permissions are not included yet.</div>
 </div>
 <div class="preview app-preview">
-<div class="previewbar"><div class="dots"><i></i><i></i><i></i></div><strong id="appPreviewLabel">APPLICATION PREVIEW</strong><div class="previewactions"><button class="btn secondary" id="saveAppBtn" disabled>Save project</button><button class="btn" id="exportAppBtn" disabled>Export</button></div></div>
+<div class="previewbar"><div class="dots"><i></i><i></i><i></i></div><strong id="appPreviewLabel">LIVE APPLICATION</strong><div class="previewactions"><button class="btn secondary" id="saveAppBtn" disabled>Save project</button><button class="btn" id="exportAppBtn" disabled>Export preview</button></div></div>
 <div id="appPreviewEmpty" class="empty"><div><div class="spark">✧</div><h3>Your application will appear here</h3><p>Describe the software you need, then generate its first blueprint and interactive preview.</p></div></div>
 <iframe id="appFrame" title="SEN AI application prototype" sandbox="allow-scripts" style="display:none"></iframe>
 </div></div>
-<div class="notice"><strong>Development note:</strong> This is an early app-builder prototype. It does not yet create production database tables, user authentication for generated apps, or deployable applications. We will add and test those capabilities in stages.</div>
+<div class="notice"><strong>What works now:</strong> AI chat can create and revise the app structure. Each app has real account-protected database records that can be added, viewed and deleted. Public deployment, separate end-user accounts and advanced role permissions still need to be built.</div>
 </section>
 <section class="page" id="apps"><div class="welcome"><div><h2>My apps</h2><p>Your saved application prototypes.</p></div><button class="btn" data-goto="appbuilder">+ Create app</button></div><div class="panel" id="appProjectList"><div class="projectempty">Sign in to see your saved applications.</div></div></section>
 <section class="page" id="projects"><div class="welcome"><div><h2>My websites</h2><p>Your saved website drafts, available when you sign in.</p></div><button class="btn" data-goto="builder">+ Create website</button></div><div class="panel" id="projectList"><div class="projectempty">No saved websites yet. Create your first website to see it here.</div></div></section>
