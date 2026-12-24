@@ -6,20 +6,109 @@
 @media(max-width:560px){.app{display:block}.side{height:61px;position:sticky;top:0;z-index:2;flex-direction:row;align-items:center;padding:8px 13px;border-right:0;border-bottom:1px solid var(--line)}.brand{padding:0;margin-right:auto}.brand div:last-child{display:block}.brand strong{font-size:16px}.brand small{font-size:8px}.logo{width:34px;height:34px}.nav{display:flex}.nav a{padding:9px}.nav a:nth-of-type(n+4){display:none}main{padding:21px 14px}.top{margin-bottom:22px}.top h1{font-size:22px}.user span{display:none}.welcome{align-items:flex-start;gap:9px}.date{font-size:9px;white-space:nowrap}.stats{gap:8px}.stat{padding:12px}.number{font-size:22px}.panel{padding:15px}.preview iframe{height:570px}.previewbar{padding:0 9px}.previewbar strong{display:none}}
 
 .authgate{position:fixed;inset:0;z-index:20;background:rgba(5,12,22,.94);display:none;align-items:center;justify-content:center;padding:20px}.authcard{width:min(430px,100%);background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:26px;box-shadow:0 24px 80px #0008}.authcard h2{margin:0 0 6px;font-size:21px}.authcard p{color:var(--muted);font-size:12px;margin:0 0 18px}.authcard label{display:block;color:#b9c8d9;font-size:12px;margin:13px 0 6px}.authcard input{width:100%;border:1px solid #33465e;border-radius:9px;background:#0d1828;color:#edf5ff;padding:12px;font:13px inherit}.authcard .btn{width:100%;margin-top:15px}.authswitch{display:block;margin-top:15px;text-align:center;color:var(--cyan);font-size:12px;cursor:pointer}.authmessage{font-size:11px;color:#f5c98b;margin-top:12px;min-height:16px}.signout{background:transparent;border:1px solid var(--line);border-radius:8px;color:#b9c8d9;padding:7px 10px;font-size:11px;cursor:pointer}
-.chat-panel{display:flex;flex-direction:column;min-height:690px}.chat-log{flex:1;min-height:240px;max-height:430px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:12px 2px;margin:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.chat-bubble{max-width:94%;padding:11px 13px;border-radius:11px;font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}.chat-bubble.assistant{align-self:flex-start;background:#0d1828;border:1px solid #26364b;color:#dce8f5}.chat-bubble.user{align-self:flex-end;background:#1b3044;border:1px solid #31536a;color:#f2f8ff}.chat-panel #sitePrompt{min-height:88px;max-height:180px}.chat-panel #generate{width:100%;margin-top:10px}.chat-panel .tiny{margin-top:10px}.chat-bubble.pending{color:#9fb4c9;font-style:italic}@media(max-width:900px){.chat-panel{min-height:560px}.chat-log{max-height:340px}}</style></head>
+.chat-panel{display:flex;flex-direction:column;min-height:690px}.chat-log{flex:1;min-height:240px;max-height:430px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:12px 2px;margin:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.chat-bubble{max-width:94%;padding:11px 13px;border-radius:11px;font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}.chat-bubble.assistant{align-self:flex-start;background:#0d1828;border:1px solid #26364b;color:#dce8f5}.chat-bubble.user{align-self:flex-end;background:#1b3044;border:1px solid #31536a;color:#f2f8ff}.chat-panel #sitePrompt{min-height:88px;max-height:180px}.chat-panel #generate{width:100%;margin-top:10px}.chat-panel .tiny{margin-top:10px}.chat-bubble.pending{color:#9fb4c9;font-style:italic}@media(max-width:900px){.chat-panel{min-height:560px}.chat-log{max-height:340px}}
+/* SEN AI visual refresh — clean AI workspace inspired by modern app builders */
+:root{--bg:#f5f6fb;--panel:#ffffff;--panel2:#f8f8fc;--line:#e7e8f0;--muted:#7d8193;--text:#202238;--cyan:#7657f6;--blue:#9279ff}
+body{background:radial-gradient(ellipse at 72% -12%,rgba(139,115,255,.10),transparent 36%),var(--bg);color:var(--text)}
+.app{grid-template-columns:248px minmax(0,1fr)}
+.side{background:rgba(255,255,255,.94);border-right:1px solid #e9e9f1;padding:25px 16px;box-shadow:5px 0 24px rgba(33,28,68,.025)}
+.logo{background:linear-gradient(135deg,#8e70ff,#6245e9);color:white;box-shadow:0 5px 14px rgba(112,82,236,.22)}
+.brand strong{color:#24233b}.brand small{color:#9996ad}
+.navlabel{color:#a09db1;font-weight:700;font-size:9px;letter-spacing:1.7px}
+.nav a{color:#68677b;border-radius:11px;padding:11px 12px;font-weight:550;transition:background .18s,color .18s}
+.nav a:hover{background:#f5f2ff;color:#5d45d5}
+.nav a.active{background:linear-gradient(100deg,#f0ecff,#f7f5ff);color:#5f45d8;box-shadow:inset 3px 0 #7657f6}
+.nav a.active .ico,.ico{color:#8a76df}
+.sidebottom{border-color:#efedf5;color:#9896a8}
+.status{background:#24b47e}
+main{max-width:1600px;padding:30px clamp(18px,3vw,48px)}
+.top{margin-bottom:30px;padding-bottom:19px;border-bottom:1px solid rgba(226,225,237,.8)}
+.eyebrow{color:#8065e9;font-weight:750;font-size:10px;letter-spacing:1.9px}
+.top h1{font-size:25px;color:#24233b;font-weight:750}
+.user{color:#646278}.avatar{background:#eeeaff;color:#7055e8}
+.signout{border-color:#e8e6f0;color:#6f6b80;background:#fff}
+.welcome{margin-bottom:23px}
+.welcome h2{font-size:21px;letter-spacing:-.45px;color:#25243a}
+.welcome p{color:#89879a}
+.date{background:#fff;border-color:#e9e7f1;color:#837d9b;border-radius:999px;padding:8px 13px;font-weight:700;letter-spacing:.5px}
+.stat,.panel{background:#fff;border:1px solid #e9e8f1;border-radius:16px;box-shadow:0 5px 22px rgba(42,35,83,.035)}
+.stat{padding:19px 20px}
+.stathead{color:#858296;font-weight:600}
+.staticon{color:#8065e9}
+.number{color:#28263e;letter-spacing:-.8px}
+.hint{color:#a09daf}
+.content{gap:18px}
+.panel{padding:21px}
+.panelhead h3{color:#302e47;font-size:14px}
+.activity{border-color:#f0eff5}
+.acticon{background:#f1edff;color:#7657f6;border-radius:11px}
+.acttext b{color:#343149}
+.acttext small{color:#9290a1}
+.quick button{background:#fff;border:1px solid #eceaf3;border-radius:13px;transition:transform .18s,border-color .18s,box-shadow .18s}
+.quick button:hover{transform:translateY(-2px);border-color:#cfc3ff;box-shadow:0 8px 20px rgba(101,76,202,.08)}
+.quick button span{color:#795df0}
+.quick b{color:#343149}
+.quick small{color:#9693a5}
+.btn{background:linear-gradient(105deg,#8063f4,#6248df);color:#fff;box-shadow:0 5px 14px rgba(103,78,224,.18);border-radius:10px}
+.btn:hover{filter:brightness(1.04);transform:translateY(-1px)}
+.btn.secondary{background:#f4f1ff;color:#664ddd;border:1px solid #e7e0ff;box-shadow:none}
+.builder-grid{grid-template-columns:minmax(330px,.82fr) minmax(0,1.55fr);gap:18px}
+.formpanel label{color:#67647c;font-weight:700}
+.formpanel textarea,.formpanel input,.authcard input{background:#fbfbfe;border:1px solid #e5e3ee;color:#28263e;border-radius:11px}
+.formpanel textarea:focus,.formpanel input:focus{border-color:#9a86f5;box-shadow:0 0 0 3px rgba(126,96,239,.10)}
+.formpanel select{background:#fbfbfe!important;color:#343149!important;border-color:#e5e3ee!important;border-radius:11px!important}
+.chat-panel{min-height:700px;padding:20px}
+.chat-log{border-color:#efedf5}
+.chat-bubble{font-size:12px;border-radius:14px;padding:12px 14px}
+.chat-bubble.assistant{background:#f5f3ff;border:1px solid #ebe6ff;color:#48415f}
+.chat-bubble.user{background:#7255e9;border:1px solid #7255e9;color:#fff}
+.chat-bubble.pending{color:#77718d}
+.chat-panel #sitePrompt{min-height:100px}
+.tiny{color:#9995a8}
+.preview{background:#fff;border:1px solid #e8e6f0;border-radius:16px;box-shadow:0 8px 28px rgba(42,35,83,.045)}
+.previewbar{height:54px;background:#fdfdff;border-color:#efedf5;padding:0 16px}
+.previewbar strong{color:#68647d;letter-spacing:.5px}
+.dots i{background:#d5d2df}
+.empty{background:linear-gradient(145deg,#fff,#faf9ff);color:#9995a9;min-height:540px}
+.empty .spark{color:#886df2}
+.empty h3{color:#37334f}
+.preview iframe{background:#fff}
+.notice{background:#f5f2ff;border:1px solid #e8e1ff;color:#655b84;border-radius:12px}
+.notice strong{color:#7255e9}
+.projectrow{border-color:#efedf5;color:#514e66}
+.projectrow b{color:#302e47}
+.projectempty{color:#9995a8}
+.authgate{background:rgba(27,24,47,.58);backdrop-filter:blur(8px)}
+.authcard{background:#fff;border:1px solid #ebe9f3;box-shadow:0 24px 80px rgba(28,22,65,.20)}
+.authcard h2{color:#29273f}.authcard p,.authcard label{color:#858197}
+.authcard input{background:#fbfbfe;color:#29273f}
+.authswitch{color:#7255e9}
+footer{color:#aaa7b5}
+#home .welcome{padding:27px 29px;border-radius:18px;background:linear-gradient(115deg,#f0edff 0%,#f8f6ff 56%,#f1f7ff 100%);border:1px solid #e8e2ff;position:relative;overflow:hidden}
+#home .welcome:after{content:"✦";position:absolute;right:7%;top:50%;transform:translateY(-55%);font-size:92px;line-height:1;color:rgba(123,94,236,.10)}
+#home .welcome h2{font-size:25px}
+#home .welcome p{font-size:13px}
+#home .stats .stat{min-height:126px}
+#home .content .panel{min-height:255px}
+#builder .welcome{align-items:flex-start}
+#builder .welcome h2{font-size:22px}
+#projects .welcome .btn{white-space:nowrap}
+@media(max-width:900px){.app{grid-template-columns:76px minmax(0,1fr)}.side{padding:20px 8px}.brand{justify-content:center}.brand div:last-child,.navlabel,.nav a span:last-child,.sidebottom{display:none}.nav a{justify-content:center}.builder-grid{grid-template-columns:1fr}main{padding:22px 18px}}
+@media(max-width:560px){.app{display:block}.side{background:rgba(255,255,255,.97);box-shadow:0 4px 16px rgba(35,30,70,.06)}main{padding:18px 13px}.top{padding-bottom:14px}.top h1{font-size:21px}.welcome{gap:8px}.date{font-size:8px;padding:7px 9px}#home .welcome{padding:20px 17px}#home .welcome h2{font-size:21px}#home .welcome:after{right:4%;font-size:65px}.stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.stat{padding:11px 9px;min-width:0}.stathead{font-size:10px}.number{font-size:21px}.hint{font-size:9px}.panel{padding:15px}.chat-panel{min-height:590px}.chat-log{max-height:300px}.preview iframe{height:570px}}
+</style></head>
 <body><div class="app">
 <aside class="side"><div class="brand"><div class="logo">S</div><div><strong>SEN AI</strong><small>BUSINESS WORKSPACE</small></div></div>
 <div class="navlabel">Workspace</div><nav class="nav">
 <a class="active" data-page="home"><span class="ico">▦</span><span>Overview</span></a>
-<a data-page="builder"><span class="ico">✧</span><span>Text to Website</span></a>
+<a data-page="builder"><span class="ico">✧</span><span>AI Builder</span></a>
 <a data-page="projects"><span class="ico">▤</span><span>My websites</span></a></nav>
 <div class="navlabel">Manage</div><nav class="nav"><a data-page="settings"><span class="ico">⚙</span><span>Settings</span></a></nav>
 <div class="sidebottom"><span class="status"></span>Workspace preview<br><br>SEN AI · Website builder</div></aside>
 <main><div class="top"><div><div class="eyebrow">SEN AI / WORKSPACE</div><h1 id="pageTitle">Business dashboard</h1></div><div class="user"><div class="avatar">S</div><span id="userEmail">Business workspace</span><button class="signout" id="signOut" style="display:none">Sign out</button></div></div>
-<section class="page active" id="home"><div class="welcome"><div><h2>Welcome to SEN AI</h2><p>Turn your business ideas into professional websites.</p></div><div class="date">WEBSITE BUILDER · V0.2</div></div>
+<section class="page active" id="home"><div class="welcome"><div><h2>Welcome to SEN AI</h2><p>Turn your business ideas into professional websites.</p></div><div class="date">YOUR AI WORKSPACE · V1</div></div>
 <div class="stats"><div class="stat"><div class="stathead">Websites created <span class="staticon">▤</span></div><div class="number" id="countStat">0</div><div class="hint">Saved to your account</div></div><div class="stat"><div class="stathead">Builder <span class="staticon">✧</span></div><div class="number" style="font-size:21px">Ready</div><div class="hint">Create a website preview</div></div><div class="stat"><div class="stathead">Workspace <span class="staticon">◉</span></div><div class="number" style="font-size:21px">Preview</div><div class="hint">Early product version</div></div></div>
 <div class="content"><div class="panel"><div class="panelhead"><h3>Get started</h3><span class="muted">Your next step</span></div><div class="activity"><div class="acticon">✧</div><div class="acttext"><b>Describe your website</b><small>Tell SEN AI what your business does and what pages you need.</small></div></div><div class="activity"><div class="acticon">▣</div><div class="acttext"><b>Preview your website</b><small>Review the generated design before downloading.</small></div></div><div class="activity"><div class="acticon">↓</div><div class="acttext"><b>Download your website</b><small>Export a standalone HTML file to use or publish.</small></div></div></div><div class="panel"><div class="panelhead"><h3>Quick actions</h3></div><div class="quick"><button data-goto="builder"><span>✧</span><b>Create a website</b><small>Start from a text description</small></button><button data-goto="projects"><span>▤</span><b>My websites</b><small>See saved projects</small></button></div></div></div></section>
-<section class="page" id="builder"><div class="welcome"><div><h2>AI Website Builder</h2><p>Chat with SEN AI to create a website, then refine it with follow-up instructions.</p></div><div class="date">AI BUILDER · MVP</div></div>
+<section class="page" id="builder"><div class="welcome"><div><h2>AI Website Builder</h2><p>Chat with SEN AI to create a website, then refine it with follow-up instructions.</p></div><div class="date">CHAT · CREATE · PREVIEW</div></div>
 <div class="builder-grid"><div class="panel formpanel chat-panel"><div class="panelhead"><h3>Chat with SEN AI</h3><span class="muted">Your workspace</span></div>
 <label for="siteName">Business or website name (optional)</label><input id="siteName" placeholder="e.g. Dakar Build Pro">
 <label for="siteColor">Choose a starting style</label><select id="siteColor" style="width:100%;padding:11px;border-radius:9px;background:#0d1828;color:#edf5ff;border:1px solid #33465e"><option value="blue">Modern blue</option><option value="green">Fresh green</option><option value="dark">Elegant dark</option><option value="warm">Warm and creative</option></select>
@@ -50,7 +139,7 @@ $('signOut').addEventListener('click',async()=>{await db.auth.signOut();currentU
 async function enterWorkspace(){if(!currentUser)return;hideAuth();$('userEmail').textContent=currentUser.email||'Business workspace';$('signOut').style.display='inline-block';await db.from('profiles').upsert({id:currentUser.id,full_name:currentUser.user_metadata?.full_name||null},{onConflict:'id'});await refreshSavedCount();if(saved.length===0){saved=[];} }
 async function refreshSavedCount(){const {count,error}=await db.from('generated_websites').select('*',{count:'exact',head:true});if(!error)$('countStat').textContent=count||0;}
 
-function showPage(name){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===name));document.querySelectorAll('[data-page]').forEach(a=>a.classList.toggle('active',a.dataset.page===name));$('pageTitle').textContent=({home:'Business dashboard',builder:'Text to Website',projects:'My websites',settings:'Settings'})[name]||'SEN AI';if(name==='projects')renderProjects();if(name==='home')$('countStat').textContent=saved.length;window.scrollTo(0,0)}
+function showPage(name){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===name));document.querySelectorAll('[data-page]').forEach(a=>a.classList.toggle('active',a.dataset.page===name));$('pageTitle').textContent=({home:'Business dashboard',builder:'AI Builder',projects:'My websites',settings:'Settings'})[name]||'SEN AI';if(name==='projects')renderProjects();if(name==='home')$('countStat').textContent=saved.length;window.scrollTo(0,0)}
 document.querySelectorAll('[data-page]').forEach(a=>a.addEventListener('click',()=>showPage(a.dataset.page)));document.querySelectorAll('[data-goto]').forEach(a=>a.addEventListener('click',()=>showPage(a.dataset.goto)));
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function makeSite(name,prompt,theme){const p=prompt.toLowerCase();const company=name.trim()||((prompt.match(/(?:for|called|named)\s+([A-Z][A-Za-z0-9& ]{2,35})/)||[])[1]||'Your Business').trim();const palette={blue:['#eaf2ff','#2457d6','#101d39'],green:['#eaf8f1','#16845b','#102b24'],dark:['#e8edf5','#d5a85b','#111827'],warm:['#fff2e8','#c65b35','#39251f']}[theme]||['#eaf2ff','#2457d6','#101d39'];let type='business';if(/restaurant|food|cafe|bakery|menu/.test(p))type='food';else if(/construction|builder|building|architect/.test(p))type='construction';else if(/salon|beauty|barber|hair/.test(p))type='beauty';else if(/shop|store|clothing|fashion|product/.test(p))type='shop';else if(/portfolio|photographer|designer/.test(p))type='creative';
