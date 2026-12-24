@@ -35,6 +35,41 @@ module.exports = async function handler(req, res) {
       safeMessages.push({ role: item.role, content: item.content });
     }
 
+    const attachments = Array.isArray(body.attachments) ? body.attachments : [];
+    if (attachments.length > 3) return res.status(400).json({ error: 'Attach up to 3 files per message.' });
+    let attachmentBytes = 0;
+    const attachmentParts = [];
+    for (const file of attachments) {
+      if (!file || typeof file.name !== 'string' || typeof file.type !== 'string' || typeof file.data !== 'string') {
+        return res.status(400).json({ error: 'An attachment is invalid.' });
+      }
+      const match = file.data.match(/^data:([^;]+);base64,([A-Za-z0-9+/=]+)$/);
+      if (!match || match[1] !== file.type) return res.status(400).json({ error: 'An attachment could not be read.' });
+      const bytes = Buffer.from(match[2], 'base64');
+      attachmentBytes += bytes.length;
+      if (attachmentBytes > 3 * 1024 * 1024) return res.status(413).json({ error: 'Attachments must total 3 MB or less.' });
+      const isImage = ['image/png','image/jpeg','image/webp','image/gif'].includes(file.type);
+      const isPdf = file.type === 'application/pdf';
+      const isText = file.type === 'text/plain' || /\\.(md|csv|json|html|css|js|ts)$/i.test(file.name);
+      if (!isImage && !isPdf && !isText) return res.status(400).json({ error: 'Only images, PDFs, and text/code files are supported.' });
+      if (isImage) attachmentParts.push({ type: 'input_image', image_url: file.data, detail: 'auto' });
+      else if (isPdf) attachmentParts.push({ type: 'input_file', filename: file.name.slice(0, 120), file_data: file.data });
+      else {
+        const textContent = bytes.toString('utf8');
+        if (textContent.length > 50000) return res.status(413).json({ error: 'A text attachment is too long.' });
+        attachmentParts.push({ type: 'input_text', text: 'Attached file: ' + file.name.slice(0,120) + '\\n' + textContent });
+      }
+    }
+    if (attachmentParts.length) {
+      const lastUserIndex = safeMessages.map(m => m.role).lastIndexOf('user');
+      if (lastUserIndex < 0) return res.status(400).json({ error: 'Attachments need a user message.' });
+      const lastUser = safeMessages[lastUserIndex];
+      safeMessages[lastUserIndex] = {
+        role: 'user',
+        content: [{ type: 'input_text', text: lastUser.content }, ...attachmentParts]
+      };
+    }
+
     const projectName = typeof body.projectName === 'string' ? body.projectName.slice(0, 100) : 'My website';
     const theme = typeof body.theme === 'string' ? body.theme : 'blue';
     const currentHtml = typeof body.currentHtml === 'string' ? body.currentHtml.slice(0, 45000) : '';
