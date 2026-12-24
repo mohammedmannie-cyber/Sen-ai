@@ -1,5 +1,6 @@
 const SUPABASE_URL = 'https://jkivphpjjekrmmdhjmdt.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_X4Bk-HW4hqji7YnValUKgQ_YRuhbB2s';
+const developerTools = require('./lib/developer-tools');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -77,6 +78,7 @@ module.exports = async function handler(req, res) {
       'You are SEN AI, a friendly, careful AI website-building assistant.',
       'This first MVP creates standalone website frontends only. It does not create working server-side backends, databases, authentication systems, payment processing, or production integrations. If asked for those, explain the limitation honestly and offer a frontend demonstration only.',
       'Help the user build or refine one website through conversation. Use the supplied current HTML as the starting point when editing an existing draft.',
+      'You have six callable developer utilities: JSON format/minify, JWT decode (never signature verification), URL component encode/decode, Unix timestamp conversion, SHA hash generation, and basic JSON/YAML conversion. Call them when they materially help answer or validate the user task; do not call them unnecessarily. Use tool results rather than guessing. Explain limitations: JWT decoding is not verification, hashes are not encryption, and YAML support excludes advanced YAML features. Do not claim a tool was used unless you called it.',
       'When the user asks to create or change the website, return a complete, valid, standalone HTML document in the html field. Include responsive CSS inside a style element. Use semantic accessible HTML. Do not load external scripts, remote code, tracking, or third-party resources. Do not claim forms, payments, logins, or data storage work unless they truly do; mark demonstration forms as demos.',
       'When the user is only asking a question and not requesting a website change, return an empty html string unless an existing HTML draft should remain unchanged.',
       'Use the requested business name and theme where practical. Current project name: ' + projectName + '. Starting theme: ' + theme + '.',
@@ -85,36 +87,65 @@ module.exports = async function handler(req, res) {
     ].join('\n\n');
 
     const input = [{ role: 'system', content: systemPrompt }, ...safeMessages];
-    const openAIResponse = await fetch('https://api.openai.com/v1/responses', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || 'gpt-6.3-astra',
-        input,
-        max_output_tokens: 12000,
-        text: {
-          format: {
-            type: 'json_schema',
-            name: 'sen_ai_website_builder',
-            strict: true,
-            schema: {
-              type: 'object',
-              properties: {
-                reply: { type: 'string' },
-                html: { type: 'string' }
-              },
-              required: ['reply', 'html'],
-              additionalProperties: false
+    let apiInput = input;
+    let data = {};
+    let openAIResponse;
+    let toolCallsUsed = 0;
+    for (let round = 0; round < 5; round++) {
+      openAIResponse = await fetch('https://api.openai.com/v1/responses', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: process.env.OPENAI_MODEL || 'gpt-6.3-astra',
+          input: apiInput,
+          tools: developerTools.tools,
+          tool_choice: 'auto',
+          max_output_tokens: 12000,
+          text: {
+            format: {
+              type: 'json_schema',
+              name: 'sen_ai_website_builder',
+              strict: true,
+              schema: {
+                type: 'object',
+                properties: {
+                  reply: { type: 'string' },
+                  html: { type: 'string' }
+                },
+                required: ['reply', 'html'],
+                additionalProperties: false
+              }
             }
           }
-        }
-      })
-    });
+        })
+      });
 
-    const data = await openAIResponse.json().catch(() => ({}));
-    if (!openAIResponse.ok) {
-      console.error('OpenAI Responses API error:', openAIResponse.status, data.error?.message || 'Unknown provider error');
-      return res.status(502).json({ error: 'The AI service could not complete this request. Please check the model and API billing settings, then try again.' });
+      data = await openAIResponse.json().catch(() => ({}));
+      if (!openAIResponse.ok) {
+        console.error('OpenAI Responses API error:', openAIResponse.status, data.error?.message || 'Unknown provider error');
+        return res.status(502).json({ error: 'The AI service could not complete this request. Please check the model and API billing settings, then try again.' });
+      }
+
+      const calls = Array.isArray(data.output) ? data.output.filter(item => item.type === 'function_call') : [];
+      if (!calls.length) break;
+      if (round === 4 || toolCallsUsed + calls.length > 8) {
+        return res.status(502).json({ error: 'SEN AI reached its developer-tool execution limit. Please split the task into smaller steps.' });
+      }
+
+      apiInput = [...apiInput, ...data.output];
+      for (const call of calls) {
+        toolCallsUsed++;
+        let output;
+        try {
+          const args = JSON.parse(call.arguments || '{}');
+          output = developerTools.runDeveloperTool(call.name, args);
+          if (typeof output !== 'string') output = JSON.stringify(output);
+          if (output.length > 12000) output = output.slice(0, 12000) + '\n[Output truncated by SEN AI safety limit.]';
+        } catch (toolError) {
+          output = JSON.stringify({ error: toolError.message || 'The utility could not process that input.' });
+        }
+        apiInput.push({ type: 'function_call_output', call_id: call.call_id, output });
+      }
     }
 
     let outputText = data.output_text;
