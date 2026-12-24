@@ -1,6 +1,6 @@
 const SUPABASE_URL = 'https://jkivphpjjekrmmdhjmdt.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_X4Bk-HW4hqji7YnValUKgQ_YRuhbB2s';
-const developerTools = require('./lib/developer-tools');
+const developerTools = require('../lib/developer-tools');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
