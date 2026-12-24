@@ -50,7 +50,7 @@ module.exports = async function handler(req, res) {
       if (attachmentBytes > 3 * 1024 * 1024) return res.status(413).json({ error: 'Attachments must total 3 MB or less.' });
       const isImage = ['image/png','image/jpeg','image/webp','image/gif'].includes(file.type);
       const isPdf = file.type === 'application/pdf';
-      const isText = file.type === 'text/plain' || /\\.(md|csv|json|html|css|js|ts)$/i.test(file.name);
+      const isText = file.type === 'text/plain' || /\.(md|csv|json|html|css|js|ts)$/i.test(file.name);
       if (!isImage && !isPdf && !isText) return res.status(400).json({ error: 'Only images, PDFs, and text/code files are supported.' });
       if (isImage) attachmentParts.push({ type: 'input_image', image_url: file.data, detail: 'auto' });
       else if (isPdf) attachmentParts.push({ type: 'input_file', filename: file.name.slice(0, 120), file_data: file.data });
