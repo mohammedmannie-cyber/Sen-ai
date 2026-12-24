@@ -16,16 +16,197 @@
 <p class="foot">SEN AI Developer Tools · Browser-side utilities · Do not paste passwords, API secrets or private tokens into shared devices.</p></main>
 <script src="https://cdn.jsdelivr.net/npm/js-yaml@4/dist/js-yaml.min.js"></script>
 <script>
-const work=document.getElementById('work');let active='json';
-const views={
-json:{title:'JSON Formatter',desc:'Paste JSON to validate it and format it with consistent indentation.',body:`<div class="field"><label for="src">JSON input</label><textarea id="src" placeholder='{"name":"SEN AI","status":"building"}'></textarea></div><div class="actions"><button class="btn" id="run">Format JSON</button><button class="btn alt" id="minify">Minify</button><button class="btn alt" id="copy">Copy result</button></div><div class="result" id="out"></div>`,init(){const parse=compact=>{try{const v=JSON.parse(src.value);out.textContent=JSON.stringify(v,null,compact?0:2);out.dataset.ok='1'}catch(e){out.textContent='Invalid JSON: '+e.message;out.dataset.ok='0'}};run.onclick=()=>parse(false);minify.onclick=()=>parse(true);copy.onclick=()=>copyOut(out)}},
-jwt:{title:'JWT Decoder',desc:'Decode a JSON Web Token to inspect its header and payload. This does not verify the signature or prove the token is authentic.',body:`<div class="field"><label for="src">JWT token</label><textarea id="src" placeholder="Paste your three-part JWT here"></textarea></div><div class="actions"><button class="btn" id="run">Decode token</button><button class="btn alt" id="copy">Copy decoded result</button></div><div class="result" id="out"></div><div class="hint">Security: decoding is not verification. Never share live access tokens or paste sensitive tokens on a public/shared device.</div>`,init(){run.onclick=()=>{try{const p=src.value.trim().split('.');if(p.length!==3)throw Error('A JWT should contain three dot-separated parts.');const dec=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0))));out.textContent='HEADER\n'+JSON.stringify(dec(p[0]),null,2)+'\n\nPAYLOAD\n'+JSON.stringify(dec(p[1]),null,2)+'\n\nSignature: present (not verified)';}catch(e){out.textContent='Could not decode token: '+e.message}};copy.onclick=()=>copyOut(out)}},
-url:{title:'URL Encoder / Decoder',desc:'Encode or decode a URL component such as a query parameter value.',body:`<div class="field"><label for="src">Text or URL component</label><textarea id="src" placeholder="Hello world & welcome"></textarea></div><div class="actions"><button class="btn" id="encode">Encode</button><button class="btn alt" id="decode">Decode</button><button class="btn alt" id="copy">Copy result</button></div><div class="result" id="out"></div>`,init(){encode.onclick=()=>{try{out.textContent=encodeURIComponent(src.value)}catch(e){out.textContent=e.message}};decode.onclick=()=>{try{out.textContent=decodeURIComponent(src.value.replace(/\+/g,' '))}catch(e){out.textContent='Invalid encoded text: '+e.message}};copy.onclick=()=>copyOut(out)}},
-time:{title:'Timestamp Converter',desc:'Convert Unix timestamps (seconds or milliseconds) into a local date, or convert a date into Unix time.',body:`<div class="row"><div class="field"><label for="stamp">Unix timestamp</label><input id="stamp" placeholder="e.g. 1735689600"></div><div class="field"><label for="unit">Timestamp unit</label><select id="unit"><option value="s">Seconds</option><option value="ms">Milliseconds</option></select></div></div><div class="actions"><button class="btn" id="fromStamp">Convert to date</button><button class="btn alt" id="now">Use current time</button></div><div class="result" id="out"></div><div class="field"><label for="date">Date and time (local)</label><input id="date" type="datetime-local"></div><div class="actions"><button class="btn" id="toStamp">Convert to timestamp</button></div><div class="result" id="out2"></div>`,init(){fromStamp.onclick=()=>{const n=Number(stamp.value);if(!Number.isFinite(n)||!stamp.value.trim()){out.textContent='Enter a valid numeric timestamp.';return}const d=new Date(unit.value==='s'?n*1000:n);out.textContent=Number.isNaN(d.getTime())?'Timestamp is outside the supported date range.':'Local: '+d.toLocaleString()+'\nUTC: '+d.toISOString()+'\nUnix seconds: '+Math.floor(d.getTime()/1000)+'\nUnix milliseconds: '+d.getTime()};now.onclick=()=>{const n=Date.now();stamp.value=unit.value==='s'?Math.floor(n/1000):n;fromStamp.click()};toStamp.onclick=()=>{const n=new Date(date.value).getTime();out2.textContent=Number.isNaN(n)?'Choose a valid date and time.':'Unix seconds: '+Math.floor(n/1000)+'\nUnix milliseconds: '+n}} ,
-hash:{title:'Hash Generator',desc:'Generate cryptographic digests locally with the browser Web Crypto API. Hashes are one-way fingerprints, not encryption.',body:`<div class="field"><label for="src">Text to hash</label><textarea id="src" placeholder="Enter text to generate a hash"></textarea></div><div class="field"><label for="algo">Algorithm</label><select id="algo"><option>SHA-256</option><option>SHA-1</option><option>SHA-384</option><option>SHA-512</option></select></div><div class="actions"><button class="btn" id="run">Generate hash</button><button class="btn alt" id="copy">Copy hash</button></div><div class="result" id="out"></div>`,async init(){run.onclick=async()=>{try{const bytes=new TextEncoder().encode(src.value);const digest=await crypto.subtle.digest(algo.value,bytes);out.textContent=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')}catch(e){out.textContent='Hash unavailable in this browser context: '+e.message}};copy.onclick=()=>copyOut(out)}},
-yaml:{title:'JSON ↔ YAML Converter',desc:'Convert JSON to YAML or YAML to JSON using a browser-side YAML parser.',body:`<div class="field"><label for="src">Source</label><textarea id="src" placeholder='{"app":"SEN AI","enabled":true}'></textarea></div><div class="actions"><button class="btn" id="toYaml">JSON → YAML</button><button class="btn alt" id="toJson">YAML → JSON</button><button class="btn alt" id="copy">Copy result</button></div><div class="result" id="out"></div><div class="hint">Uses js-yaml in your browser. Review converted configuration before using it in a production system.</div>`,init(){toYaml.onclick=()=>{try{out.textContent= jsyaml.dump(JSON.parse(src.value),{noRefs:true,indent:2})}catch(e){out.textContent='Could not convert JSON: '+e.message}};toJson.onclick=()=>{try{out.textContent=JSON.stringify(jsyaml.load(src.value),null,2)}catch(e){out.textContent='Could not convert YAML: '+e.message}};copy.onclick=()=>copyOut(out)}}
-};
-function copyOut(el){if(!el.textContent)return;navigator.clipboard?.writeText(el.textContent).then(()=>{const old=el.textContent;el.textContent='Copied to clipboard ✓\n\n'+old;setTimeout(()=>{el.textContent=old},1100)}).catch(()=>{el.textContent+='\n\nClipboard access is unavailable. Select and copy the result manually.'})}
-function show(id){active=id;document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===id));const v=views[id];work.innerHTML='<h2>'+v.title+'</h2><p class="desc">'+v.desc+'</p>'+v.body;v.init()}
-document.querySelectorAll('.tool').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tool)));show(active);
+(() => {
+  'use strict';
+  const work = document.getElementById('work');
+  const nav = document.getElementById('toolNav');
+  let active = 'json';
+  const views = {
+    json: {
+      title:'JSON Formatter',
+      desc:'Validate JSON, format it for reading, or minify it for compact storage.',
+      body:`<div class="field"><label for="src">JSON input</label><textarea id="src" placeholder='{"name":"SEN AI","status":"building"}'></textarea></div><div class="actions"><button class="btn" id="format">Format JSON</button><button class="btn alt" id="minify">Minify</button><button class="btn alt" id="copy">Copy result</button></div><div class="result" id="out" aria-live="polite"></div>`,
+      init(root) {
+        const input=root.querySelector('#src'), out=root.querySelector('#out');
+        const convert=compact=>{try{const value=JSON.parse(input.value);out.textContent=JSON.stringify(value,null,compact?0:2);out.dataset.ok='true';}catch(e){out.textContent='Invalid JSON: '+e.message;out.dataset.ok='false';}};
+        root.querySelector('#format').addEventListener('click',()=>convert(false));
+        root.querySelector('#minify').addEventListener('click',()=>convert(true));
+        root.querySelector('#copy').addEventListener('click',()=>copyResult(out));
+      }
+    },
+    jwt: {
+      title:'JWT Decoder',
+      desc:'Decode a JWT header and payload. This tool does not verify signatures or establish authenticity.',
+      body:`<div class="field"><label for="src">JWT token</label><textarea id="src" placeholder="Paste a three-part JWT here"></textarea></div><div class="actions"><button class="btn" id="decode">Decode token</button><button class="btn alt" id="copy">Copy decoded result</button></div><div class="result" id="out" aria-live="polite"></div><div class="hint">Decoding is not verification. Never paste live access tokens or private credentials into a shared device.</div>`,
+      init(root) {
+        const input=root.querySelector('#src'), out=root.querySelector('#out');
+        root.querySelector('#decode').addEventListener('click',()=>{
+          try {
+            const parts=input.value.trim().split('.');
+            if(parts.length!==3 || parts.some(p=>!p)) throw new Error('A JWT must contain three non-empty dot-separated parts.');
+            const decodePart=part=>{
+              const normalized=part.replace(/-/g,'+').replace(/_/g,'/');
+              const padded=normalized+'='.repeat((4-normalized.length%4)%4);
+              const binary=atob(padded);
+              const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+              return JSON.parse(new TextDecoder().decode(bytes));
+            };
+            out.textContent='HEADER\n'+JSON.stringify(decodePart(parts[0]),null,2)+'\n\nPAYLOAD\n'+JSON.stringify(decodePart(parts[1]),null,2)+'\n\nSignature: present, NOT verified.';
+          } catch(e) { out.textContent='Could not decode token: '+e.message; }
+        });
+        root.querySelector('#copy').addEventListener('click',()=>copyResult(out));
+      }
+    },
+    url: {
+      title:'URL Encoder / Decoder',
+      desc:'Encode or decode a URL component such as a query parameter value.',
+      body:`<div class="field"><label for="src">Text or URL component</label><textarea id="src" placeholder="Hello world & welcome"></textarea></div><div class="actions"><button class="btn" id="encode">Encode</button><button class="btn alt" id="decode">Decode</button><button class="btn alt" id="copy">Copy result</button></div><div class="result" id="out" aria-live="polite"></div>`,
+      init(root) {
+        const input=root.querySelector('#src'), out=root.querySelector('#out');
+        root.querySelector('#encode').addEventListener('click',()=>{out.textContent=encodeURIComponent(input.value);});
+        root.querySelector('#decode').addEventListener('click',()=>{try{out.textContent=decodeURIComponent(input.value.replace(/\+/g,' '));}catch(e){out.textContent='Invalid encoded text: '+e.message;}});
+        root.querySelector('#copy').addEventListener('click',()=>copyResult(out));
+      }
+    },
+    time: {
+      title:'Timestamp Converter',
+      desc:'Convert Unix timestamps in seconds or milliseconds, and convert local dates back to Unix time.',
+      body:`<div class="row"><div class="field"><label for="stamp">Unix timestamp</label><input id="stamp" inputmode="decimal" placeholder="e.g. 1735689600"></div><div class="field"><label for="unit">Timestamp unit</label><select id="unit"><option value="s">Seconds</option><option value="ms">Milliseconds</option></select></div></div><div class="actions"><button class="btn" id="fromStamp">Convert to date</button><button class="btn alt" id="now">Use current time</button></div><div class="result" id="out" aria-live="polite"></div><div class="field"><label for="date">Date and time (local)</label><input id="date" type="datetime-local"></div><div class="actions"><button class="btn" id="toStamp">Convert to timestamp</button></div><div class="result" id="out2" aria-live="polite"></div>`,
+      init(root) {
+        const stamp=root.querySelector('#stamp'), unit=root.querySelector('#unit'), out=root.querySelector('#out'), date=root.querySelector('#date'), out2=root.querySelector('#out2');
+        const fromStamp=()=>{const raw=stamp.value.trim(), n=Number(raw);if(!raw||!Number.isFinite(n)){out.textContent='Enter a valid numeric timestamp.';return;}const d=new Date(unit.value==='s'?n*1000:n);if(!Number.isFinite(d.getTime())){out.textContent='Timestamp is outside the supported date range.';return;}out.textContent='Local: '+d.toLocaleString()+'\nUTC: '+d.toISOString()+'\nUnix seconds: '+Math.floor(d.getTime()/1000)+'\nUnix milliseconds: '+d.getTime();};
+        root.querySelector('#fromStamp').addEventListener('click',fromStamp);
+        root.querySelector('#now').addEventListener('click',()=>{const n=Date.now();stamp.value=unit.value==='s'?Math.floor(n/1000):n;fromStamp();});
+        root.querySelector('#toStamp').addEventListener('click',()=>{if(!date.value){out2.textContent='Choose a date and time.';return;}const n=new Date(date.value).getTime();out2.textContent=Number.isFinite(n)?'Unix seconds: '+Math.floor(n/1000)+'\nUnix milliseconds: '+n:'Choose a valid date and time.';});
+      }
+    },
+    hash: {
+      title:'Hash Generator',
+      desc:'Generate SHA digests locally with the browser Web Crypto API. Hashes are fingerprints, not encryption.',
+      body:`<div class="field"><label for="src">Text to hash</label><textarea id="src" placeholder="Enter text to generate a hash"></textarea></div><div class="field"><label for="algo">Algorithm</label><select id="algo"><option>SHA-256</option><option>SHA-1</option><option>SHA-384</option><option>SHA-512</option></select></div><div class="actions"><button class="btn" id="generate">Generate hash</button><button class="btn alt" id="copy">Copy hash</button></div><div class="result" id="out" aria-live="polite"></div><div class="hint" id="hashHint"></div>`,
+      init(root) {
+        const input=root.querySelector('#src'), algo=root.querySelector('#algo'), out=root.querySelector('#out'), hint=root.querySelector('#hashHint');
+        root.querySelector('#generate').addEventListener('click',async()=>{try{if(!globalThis.crypto?.subtle)throw new Error('Web Crypto is unavailable. Open SEN AI over HTTPS in a modern browser.');const digest=await crypto.subtle.digest(algo.value,new TextEncoder().encode(input.value));out.textContent=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');}catch(e){out.textContent='Could not generate hash: '+e.message;}});
+        root.querySelector('#copy').addEventListener('click',()=>copyResult(out));
+        if(!globalThis.crypto?.subtle)hint.textContent='Hashing requires a secure HTTPS browser context.';
+      }
+    },
+    yaml: {
+      title:'JSON ↔ YAML Converter',
+      desc:'Convert common JSON and YAML configuration data locally. Supports maps, lists, quoted strings, numbers, booleans and null; advanced YAML features such as anchors are not supported.',
+      body:`<div class="field"><label for="src">Source</label><textarea id="src" placeholder='app: SEN AI\nenabled: true\nports:\n  - 3000\n  - 3001'></textarea></div><div class="actions"><button class="btn" id="toYaml">JSON → YAML</button><button class="btn alt" id="toJson">YAML → JSON</button><button class="btn alt" id="copy">Copy result</button></div><div class="result" id="out" aria-live="polite"></div>`,
+      init(root) {
+        const input=root.querySelector('#src'), out=root.querySelector('#out');
+        root.querySelector('#toYaml').addEventListener('click',()=>{try{out.textContent=toYaml(JSON.parse(input.value));}catch(e){out.textContent='Could not convert JSON: '+e.message;}});
+        root.querySelector('#toJson').addEventListener('click',()=>{try{out.textContent=JSON.stringify(parseYaml(input.value),null,2);}catch(e){out.textContent='Could not convert YAML: '+e.message;}});
+        root.querySelector('#copy').addEventListener('click',()=>copyResult(out));
+      }
+    }
+  };
+  function copyResult(el) {
+    const value=el.textContent;
+    if(!value)return;
+    if(navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(value).then(()=>{el.dataset.copy='Copied';}).catch(()=>{el.textContent+='\n\nClipboard unavailable — select and copy the result.';});
+    } else { el.textContent+='\n\nClipboard unavailable — select and copy the result.'; }
+  }
+  function yamlScalar(value) {
+    if(value===null)return 'null';
+    if(typeof value==='boolean'||typeof value==='number')return String(value);
+    const s=String(value);
+    if(s===''||/^(true|false|null|~|[-+]?\d+(\.\d+)?([eE][-+]?\d+)?)$/i.test(s)||/^(yes|no|on|off)$/i.test(s)||/^[\s]|[\s]$/.test(s)||/[:#\[\]{},&*!|>'"%@\x60]/.test(s)||s.includes('\n'))return JSON.stringify(s);
+    return s;
+  }
+  function toYaml(value, indent=0) {
+    const pad=' '.repeat(indent);
+    if(Array.isArray(value)) {
+      if(!value.length)return pad+'[]';
+      return value.map(item=>{
+        if(item!==null&&typeof item==='object') {
+          const nested=toYaml(item,indent+2);
+          return pad+'- '+nested.trimStart().replace(/^ {2}/,'');
+        }
+        return pad+'- '+yamlScalar(item);
+      }).join('\n');
+    }
+    if(value&&typeof value==='object') {
+      const entries=Object.entries(value);
+      if(!entries.length)return pad+'{}';
+      return entries.map(([key,val])=>{
+        const k=/^[A-Za-z0-9_-]+$/.test(key)?key:JSON.stringify(key);
+        if(val!==null&&typeof val==='object'&&Object.keys(val).length) return pad+k+':\n'+toYaml(val,indent+2);
+        if(Array.isArray(val)&&val.length) return pad+k+':\n'+toYaml(val,indent+2);
+        if(val&&typeof val==='object') return pad+k+': '+(Array.isArray(val)?'[]':'{}');
+        return pad+k+': '+yamlScalar(val);
+      }).join('\n');
+    }
+    return pad+yamlScalar(value);
+  }
+  function parseYaml(text) {
+    const lines=text.replace(/\r/g,'').split('\n').map((raw,index)=>{
+      if(/\t/.test(raw.match(/^\s*/)?.[0]||''))throw new Error('Tabs are not allowed for indentation (line '+(index+1)+').');
+      return {raw,indent:raw.match(/^ */)[0].length,text:raw.trim(),line:index+1};
+    }).filter(x=>x.text&&!x.text.startsWith('#')&&x.text!=='---'&&x.text!=='...');
+    if(!lines.length)return null;
+    function scalar(s) {
+      const v=s.trim();
+      if(v==='')return '';
+      if(v==='null'||v==='~')return null;
+      if(v==='true')return true;
+      if(v==='false')return false;
+      if(/^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/.test(v))return Number(v);
+      if(v.startsWith('"'))return JSON.parse(v);
+      if(v.startsWith("'")&&v.endsWith("'"))return v.slice(1,-1).replace(/''/g,"'");
+      if(v.startsWith('[')||v.startsWith('{')){try{return JSON.parse(v);}catch{}}
+      return v.replace(/\s+#.*$/,'');
+    }
+    function splitPair(s) {
+      let quote='',depth=0;
+      for(let i=0;i<s.length;i++){const c=s[i];if(quote){if(c===quote&&s[i-1]!=='\\')quote='';}else if(c==='"'||c==="'")quote=c;else if(c==='['||c==='{')depth++;else if(c===']'||c==='}')depth--;else if(c===':'&&depth===0&&(i===s.length-1||/\s/.test(s[i+1])))return [s.slice(0,i).trim(),s.slice(i+1).trim()];}
+      return null;
+    }
+    function parseBlock(pos,indent) {
+      if(pos>=lines.length||lines[pos].indent<indent)return [null,pos];
+      const isArray=lines[pos].text==='-'||lines[pos].text.startsWith('- ');
+      const container=isArray?[]:{};
+      while(pos<lines.length&&lines[pos].indent===indent) {
+        const line=lines[pos];
+        if(isArray) {
+          if(!(line.text==='-'||line.text.startsWith('- ')))throw new Error('Mixed list and map entries on line '+line.line+'.');
+          const rest=line.text.slice(1).trim();pos++;
+          if(!rest){if(pos<lines.length&&lines[pos].indent>indent){const [child,next]=parseBlock(pos,lines[pos].indent);container.push(child);pos=next;}else container.push(null);}
+          else if(splitPair(rest)) {
+            const [key,val]=splitPair(rest);const obj={};if(!key)throw new Error('Missing key on line '+line.line+'.');
+            if(val)obj[scalar(key)]=scalar(val);else if(pos<lines.length&&lines[pos].indent>indent){const [child,next]=parseBlock(pos,lines[pos].indent);obj[scalar(key)]=child;pos=next;}else obj[scalar(key)]=null;
+            if(pos<lines.length&&lines[pos].indent>indent){const [extra,next]=parseBlock(pos,lines[pos].indent);if(!Array.isArray(extra)&&extra&&typeof extra==='object')Object.assign(obj,extra);else throw new Error('Expected map fields after list item on line '+line.line+'.');pos=next;}
+            container.push(obj);
+          } else container.push(scalar(rest));
+        } else {
+          const pair=splitPair(line.text);if(!pair)throw new Error('Expected key: value on line '+line.line+'.');
+          const [rawKey,rawValue]=pair;const key=scalar(rawKey);if(typeof key!=='string'&&typeof key!=='number')throw new Error('Invalid map key on line '+line.line+'.');
+          if(Object.prototype.hasOwnProperty.call(container,key))throw new Error('Duplicate key "'+key+'" on line '+line.line+'.');
+          pos++;
+          if(rawValue)container[key]=scalar(rawValue);
+          else if(pos<lines.length&&lines[pos].indent>indent){const [child,next]=parseBlock(pos,lines[pos].indent);container[key]=child;pos=next;}
+          else container[key]=null;
+        }
+      }
+      if(pos<lines.length&&lines[pos].indent>indent)throw new Error('Unexpected indentation on line '+lines[pos].line+'.');
+      return [container,pos];
+    }
+    const [result,pos]=parseBlock(0,lines[0].indent);
+    if(pos!==lines.length)throw new Error('Could not parse line '+lines[pos].line+'.');
+    return result;
+  }
+  function show(id) {
+    if(!views[id])return;
+    active=id;
+    nav.querySelectorAll('.tool').forEach(button=>button.classList.toggle('active',button.dataset.tool===id));
+    const view=views[id];
+    work.innerHTML='<h2>'+view.title+'</h2><p class="desc">'+view.desc+'</p>'+view.body;
+    view.init(work);
+  }
+  nav.querySelectorAll('.tool').forEach(button=>button.addEventListener('click',()=>show(button.dataset.tool)));
+  show(active);
+})();
 </script></body></html>
