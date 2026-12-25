@@ -4,8 +4,9 @@ test('SEN AI workspace homepage loads', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle(/SEN AI/i);
   await expect(page.locator('body')).toContainText('SEN AI');
-  await expect(page.locator('.side .brand')).toBeVisible();
-  await expect(page.locator('.side .brand strong')).toHaveText('SEN AI');
+  // The dashboard shell is session-gated; verify its sign-in form is present without logging in.
+  await expect(page.locator('#authForm')).toHaveCount(1);
+  await expect(page.locator('#authTitle')).toHaveText('Sign in to SEN AI');
 });
 
 test('developer tools page loads all six utilities', async ({ page }) => {
