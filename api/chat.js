@@ -92,7 +92,7 @@ module.exports = async function handler(req, res) {
       try {
         const result = await runGeminiChat({
           apiKey: geminiApiKey,
-          model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+          model: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
           systemPrompt,
           messages: safeMessages,
           developerTools
