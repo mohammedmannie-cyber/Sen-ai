@@ -4,7 +4,8 @@ test('SEN AI workspace homepage loads', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle(/SEN AI/i);
   await expect(page.locator('body')).toContainText('SEN AI');
-  await expect(page.locator('h1').first()).toBeVisible();
+  await expect(page.locator('.side .brand')).toBeVisible();
+  await expect(page.locator('.side .brand strong')).toHaveText('SEN AI');
 });
 
 test('developer tools page loads all six utilities', async ({ page }) => {
