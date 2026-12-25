@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { tools, runDeveloperTool } = require('../lib/developer-tools');
+const { runGeminiChat, toGeminiContents } = require('../lib/gemini-provider');
 
 test('registers exactly the six documented developer utilities', () => {
   assert.deepEqual(
@@ -61,4 +62,84 @@ test('converts basic JSON and YAML in both directions', () => {
 test('rejects unknown utilities and malformed arguments', () => {
   assert.throws(() => runDeveloperTool('unknown_tool', {}), /Unknown SEN AI developer utility/);
   assert.throws(() => runDeveloperTool('json_format', null), /Tool arguments must be an object/);
+});
+
+
+test('maps chat history and image attachments into Gemini content parts', () => {
+  const contents = toGeminiContents([
+    { role: 'user', content: 'Make a site' },
+    { role: 'assistant', content: 'Sure' },
+    { role: 'user', content: [
+      { type: 'input_text', text: 'Use this image' },
+      { type: 'input_image', image_url: 'data:image/png;base64,aGVsbG8=' }
+    ] }
+  ]);
+  assert.equal(contents[0].role, 'user');
+  assert.equal(contents[1].role, 'model');
+  assert.deepEqual(contents[2].parts[1].inlineData, { mimeType: 'image/png', data: 'aGVsbG8=' });
+});
+
+test('calls Gemini securely and parses its structured website response', async () => {
+  let request;
+  const result = await runGeminiChat({
+    apiKey: 'test-secret',
+    model: 'gemini-test-model',
+    systemPrompt: 'You are SEN AI.',
+    messages: [{ role: 'user', content: 'Hello' }],
+    developerTools: { tools: [], runDeveloperTool },
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return {
+        ok: true,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: 'Hello from Gemini', html: '' }) }] } }]
+        })
+      };
+    }
+  });
+  assert.match(request.url, /gemini-test-model:generateContent/);
+  assert.equal(request.options.headers['x-goog-api-key'], 'test-secret');
+  const payload = JSON.parse(request.options.body);
+  assert.equal(payload.systemInstruction.parts[0].text, 'You are SEN AI.');
+  assert.equal(payload.generationConfig.responseMimeType, 'application/json');
+  assert.deepEqual(result, { reply: 'Hello from Gemini', html: '' });
+});
+
+test('executes Gemini function calls and sends their results back to the model', async () => {
+  let callCount = 0;
+  const result = await runGeminiChat({
+    apiKey: 'test-secret',
+    systemPrompt: 'Use tools carefully.',
+    messages: [{ role: 'user', content: 'Format this JSON' }],
+    developerTools: {
+      tools: [{ name: 'json_format', description: 'Format JSON', parameters: { type: 'object' } }],
+      runDeveloperTool: (name, args) => {
+        assert.equal(name, 'json_format');
+        assert.deepEqual(args, { json: '{"a":1}', mode: 'format' });
+        return '{\n  "a": 1\n}';
+      }
+    },
+    fetchImpl: async (_url, options) => {
+      callCount++;
+      const payload = JSON.parse(options.body);
+      if (callCount === 1) {
+        return {
+          ok: true,
+          json: async () => ({
+            candidates: [{ content: { role: 'model', parts: [{ functionCall: { name: 'json_format', args: { json: '{"a":1}', mode: 'format' } } }] } }]
+          })
+        };
+      }
+      assert.equal(payload.contents[1].role, 'model');
+      assert.equal(payload.contents[2].parts[0].functionResponse.response.result, '{\n  "a": 1\n}');
+      return {
+        ok: true,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: 'Formatted it.', html: '' }) }] } }]
+        })
+      };
+    }
+  });
+  assert.equal(callCount, 2);
+  assert.equal(result.reply, 'Formatted it.');
 });
