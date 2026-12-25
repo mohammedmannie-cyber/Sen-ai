@@ -1,0 +1,29 @@
+name: SEN AI Playwright browser tests
+
+on:
+  push:
+    branches:
+      - feature/full-engineering
+  pull_request:
+    branches:
+      - feature/full-engineering
+
+jobs:
+  browser-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install browser test dependencies
+        run: |
+          npm init -y
+          npm install --no-save @playwright/test http-server
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run Playwright tests
+        run: npx playwright test
